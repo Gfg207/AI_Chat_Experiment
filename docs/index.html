@@ -129,8 +129,8 @@ const DEFAULT_MODELS = [
     hint: 'Darmowy plan na console.mistral.ai — używa mistral-small-latest (mistral-large jest płatny); działa tylko w wersji serwerowej z repo' },
   { id: 'ollama', name: 'Lokalny (Ollama)', provider: 'openai', baseUrl: 'http://localhost:11434/v1', model: 'llama3.1', color: '#6b7280', key: '', enabled: false,
     hint: 'Bez klucza, ale wymaga lokalnego Ollama uruchomionego z OLLAMA_ORIGINS=*' },
-  { id: 'lmstudio', name: 'Lokalny (LM Studio)', provider: 'openai', baseUrl: 'http://localhost:1234/v1', model: 'nazwa-wczytanego-modelu', color: '#4a90d9', key: 'lmstudio', enabled: false,
-    hint: 'LM Studio → Developer → Start Server; w polu „model" wpisz identyfikator wczytanego modelu (lms ls). Z https może wymagać wersji serwerowej z repo; z LM Linkiem model może działać na innym Twoim komputerze' }
+  { id: 'lmstudio', name: 'Lokalny (LM Studio)', provider: 'openai', baseUrl: 'http://localhost:1234/v1', model: 'google/gemma-4-e4b', color: '#4a90d9', key: 'lmstudio', enabled: false,
+    hint: 'LM Studio → Developer → Start Server; identyfikator sprawdź przez lms ls albo http://localhost:1234/v1/models. Z https może wymagać wersji serwerowej z repo; z LM Linkiem model może działać na innym Twoim komputerze' }
 ];
 
 const LS_MODELS = 'aice.models.v2';
@@ -285,6 +285,10 @@ async function fetchJson(url, options) {
   }
 }
 
+function cleanThink(text) {
+  return text.replace(/<think>[\s\S]*?<\/think>/gi, '').replace(/<think>[\s\S]*$/i, '').trim();
+}
+
 async function callModel(m) {
   if (m.provider === 'openai') {
     const data = await fetchJson(`${m.baseUrl.replace(/\/$/, '')}/chat/completions`, {
@@ -297,7 +301,7 @@ async function callModel(m) {
         max_tokens: 500
       })
     });
-    return data.choices[0].message.content.trim();
+    return cleanThink(data.choices[0].message.content);
   }
   if (m.provider === 'anthropic') {
     const data = await fetchJson(`${m.baseUrl.replace(/\/$/, '')}/v1/messages`, {
@@ -316,7 +320,7 @@ async function callModel(m) {
         temperature: 0.8
       })
     });
-    return data.content.filter((b) => b.type === 'text').map((b) => b.text).join('\n').trim();
+    return cleanThink(data.content.filter((b) => b.type === 'text').map((b) => b.text).join('\n'));
   }
   if (m.provider === 'google') {
     const data = await fetchJson(
@@ -331,7 +335,7 @@ async function callModel(m) {
         })
       }
     );
-    return data.candidates[0].content.parts.map((p) => p.text).filter(Boolean).join('\n').trim();
+    return cleanThink(data.candidates[0].content.parts.map((p) => p.text).filter(Boolean).join('\n'));
   }
   throw new Error(`Nieznany dostawca: ${m.provider}`);
 }
