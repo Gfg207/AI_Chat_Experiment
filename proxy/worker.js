@@ -12,7 +12,12 @@ const ALLOWED_ORIGINS = [
   'https://api.x.ai',
   'https://api.deepseek.com',
   'https://generativelanguage.googleapis.com',
-  'https://api.anthropic.com'
+  'https://api.anthropic.com',
+  'https://openrouter.ai',
+  'https://router.huggingface.co',
+  'https://models.github.ai',
+  'https://api.cerebras.ai',
+  'https://api.cohere.com'
 ];
 
 const CORS_HEADERS = {

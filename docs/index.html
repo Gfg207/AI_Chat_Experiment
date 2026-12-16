@@ -121,8 +121,16 @@ const DEFAULT_MODELS = [
     hint: 'Darmowy plan Mistral nie obejmuje już wywołań API (błąd „need a subscription") — odpali dopiero po subskrypcji; dodatkowo wymaga proxy lub wersji serwerowej (brak CORS)' },
   { id: 'ollama', name: 'Lokalny (Ollama)', provider: 'openai', baseUrl: 'http://localhost:11434/v1', model: 'llama3.1', color: '#6b7280', key: '', enabled: false,
     hint: 'Bez klucza, ale wymaga lokalnego Ollama uruchomionego z OLLAMA_ORIGINS=*' },
-  { id: 'nemotron', name: 'Nemotron (NVIDIA)', provider: 'openai', baseUrl: 'https://integrate.api.nvidia.com/v1', model: 'nvidia/nemotron-3-ultra-550b-a55b', color: '#a3e635', key: '', enabled: false,
-    hint: '✓ Darmowy klucz próbny: build.nvidia.com (Get API Key). Ze strony działa tylko przez własne proxy (pole „Proxy URL" powyżej) albo w wersji serwerowej: node server.js + NVIDIA_API_KEY w .env' },
+  { id: 'nemotron', name: 'Nemotron (OpenRouter)', provider: 'openai', baseUrl: 'https://openrouter.ai/api/v1', model: 'nvidia/nemotron-3-ultra-550b-a55b:free', color: '#a3e635', key: '', enabled: true,
+    hint: '✓ DARMOWY przez OpenRouter (jeden klucz obsługuje też GLM i Gemmę poniżej); alternatywnie bezpośrednio z NVIDII: build.nvidia.com + proxy' },
+  { id: 'glm', name: 'GLM (OpenRouter)', provider: 'openai', baseUrl: 'https://openrouter.ai/api/v1', model: 'z-ai/glm-5.3:free', color: '#14b8a6', key: '', enabled: true,
+    hint: '✓ DARMOWY: klucz z openrouter.ai/keys; darmowe modele OpenRouter mają limit ok. 50 zapytań/dzień' },
+  { id: 'gemma-or', name: 'Gemma 4 31B (OpenRouter)', provider: 'openai', baseUrl: 'https://openrouter.ai/api/v1', model: 'google/gemma-4-31b-it:free', color: '#ea4335', key: '', enabled: true,
+    hint: '✓ DARMOWY: ten sam klucz OpenRouter co GLM i Nemotron' },
+  { id: 'deepseek-hf', name: 'DeepSeek (HuggingFace)', provider: 'openai', baseUrl: 'https://router.huggingface.co/v1', model: 'deepseek-ai/DeepSeek-V4.1-Flash-1214', color: '#0ea5e9', key: '', enabled: true,
+    hint: '✓ Token z hf.co/settings/tokens (dowolne konto HF dostaje miesięczne darmowe kredyty inference); DeepSeek bez płacenia DeepSeekowi' },
+  { id: 'github-models', name: 'GitHub Models (GPT-4o-mini)', provider: 'openai', baseUrl: 'https://models.github.ai/inference', model: 'openai/gpt-4o-mini', color: '#57606a', key: '', enabled: false,
+    hint: 'Darmowy z kontem GitHub: PAT z github.com/settings/tokens. Wymaga proxy (pole u góry) — GitHub nie wysyła nagłówków CORS' },
   { id: 'lmstudio', name: 'Lokalny (LM Studio)', provider: 'openai', baseUrl: 'http://localhost:1234/v1', model: 'google/gemma-4-e4b', color: '#8b5cf6', key: 'lmstudio', enabled: false,
     hint: 'LM Studio → Developer → Start Server; identyfikator sprawdź przez lms ls albo http://localhost:1234/v1/models. Z https może wymagać wersji serwerowej z repo; z LM Linkiem model może działać na innym Twoim komputerze' }
 ];
@@ -140,7 +148,7 @@ function loadModels() {
   const merged = DEFAULT_MODELS.map((d) => {
     const s = byId[d.id];
     if (!s) return structuredClone(d);
-    return { ...s, model: d.model, hint: d.hint, color: d.color };
+    return { ...s, model: d.model, hint: d.hint, color: d.color, baseUrl: d.baseUrl };
   });
   const extras = saved.filter((m) => !DEFAULT_MODELS.some((d) => d.id === m.id));
   return merged.concat(extras);
