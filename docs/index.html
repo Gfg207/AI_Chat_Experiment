@@ -113,23 +113,23 @@ header p { margin: 2px 0 8px; color: var(--muted); font-size: 0.8rem; }
 
 <script>
 const DEFAULT_MODELS = [
-  { id: 'gpt', name: 'ChatGPT', provider: 'openai', baseUrl: 'https://api.openai.com/v1', model: 'gpt-4o-mini', color: '#0e9f6e', key: '', enabled: true,
+  { id: 'gpt', name: 'ChatGPT', provider: 'openai', baseUrl: 'https://api.openai.com/v1', model: 'gpt-4o-mini', color: '#10a37f', key: '', enabled: true,
     hint: 'OpenAI nie ma darmowego planu — klucz działa dopiero po zasileniu konta (platform.openai.com → Billing)' },
-  { id: 'claude', name: 'Claude', provider: 'anthropic', baseUrl: 'https://api.anthropic.com', model: 'claude-sonnet-4-5', color: '#c96442', key: '', enabled: true,
+  { id: 'claude', name: 'Claude', provider: 'anthropic', baseUrl: 'https://api.anthropic.com', model: 'claude-sonnet-4-5', color: '#d97757', key: '', enabled: true,
     hint: 'Anthropic wymaga opłaconego konta (console.anthropic.com → Billing)' },
-  { id: 'gemini', name: 'Gemini', provider: 'google', baseUrl: 'https://generativelanguage.googleapis.com', model: 'gemini-3.5-flash-lite', color: '#1a73e8', key: '', enabled: true,
+  { id: 'gemini', name: 'Gemini', provider: 'google', baseUrl: 'https://generativelanguage.googleapis.com', model: 'gemini-3.5-flash-lite', color: '#4285f4', key: '', enabled: true,
     hint: '✓ DARMOWY klucz: aistudio.google.com/apikey (zaloguj kontem Google → Create API key)' },
   { id: 'deepseek', name: 'DeepSeek', provider: 'openai', baseUrl: 'https://api.deepseek.com/v1', model: 'deepseek-chat', color: '#4d6bfe', key: '', enabled: true,
     hint: 'DeepSeek jest płatny (platform.deepseek.com → Top up)' },
-  { id: 'grok', name: 'Grok', provider: 'openai', baseUrl: 'https://api.x.ai/v1', model: 'grok-3-latest', color: '#111827', key: '', enabled: true,
+  { id: 'grok', name: 'Grok', provider: 'openai', baseUrl: 'https://api.x.ai/v1', model: 'grok-3-latest', color: '#3a3f4b', key: '', enabled: true,
     hint: 'xAI jest płatny (console.x.ai → billing)' },
   { id: 'groq-llama', name: 'GPT-OSS (Groq)', provider: 'openai', baseUrl: 'https://api.groq.com/openai/v1', model: 'openai/gpt-oss-120b', color: '#f55036', key: '', enabled: true,
     hint: '✓ DARMOWY klucz: console.groq.com/keys — używa openai/gpt-oss-120b (modele Llama 3.x na Groq są już tylko w planie Enterprise)' },
-  { id: 'mistral', name: 'Mistral', provider: 'openai', baseUrl: 'https://api.mistral.ai/v1', model: 'mistral-small-latest', color: '#ff8205', key: '', enabled: false,
+  { id: 'mistral', name: 'Mistral', provider: 'openai', baseUrl: 'https://api.mistral.ai/v1', model: 'mistral-small-latest', color: '#fa500f', key: '', enabled: false,
     hint: 'Darmowy plan Mistral nie obejmuje już wywołań API (błąd „need a subscription") — odpali dopiero po opłaceniu subskrypcji; wtedy użyj wersji serwerowej lub tej strony' },
   { id: 'ollama', name: 'Lokalny (Ollama)', provider: 'openai', baseUrl: 'http://localhost:11434/v1', model: 'llama3.1', color: '#6b7280', key: '', enabled: false,
     hint: 'Bez klucza, ale wymaga lokalnego Ollama uruchomionego z OLLAMA_ORIGINS=*' },
-  { id: 'lmstudio', name: 'Lokalny (LM Studio)', provider: 'openai', baseUrl: 'http://localhost:1234/v1', model: 'google/gemma-4-e4b', color: '#4a90d9', key: 'lmstudio', enabled: false,
+  { id: 'lmstudio', name: 'Lokalny (LM Studio)', provider: 'openai', baseUrl: 'http://localhost:1234/v1', model: 'google/gemma-4-e4b', color: '#8b5cf6', key: 'lmstudio', enabled: false,
     hint: 'LM Studio → Developer → Start Server; identyfikator sprawdź przez lms ls albo http://localhost:1234/v1/models. Z https może wymagać wersji serwerowej z repo; z LM Linkiem model może działać na innym Twoim komputerze' }
 ];
 
@@ -145,7 +145,7 @@ function loadModels() {
   const merged = DEFAULT_MODELS.map((d) => {
     const s = byId[d.id];
     if (!s) return structuredClone(d);
-    return { ...s, model: d.model, hint: d.hint };
+    return { ...s, model: d.model, hint: d.hint, color: d.color };
   });
   const extras = saved.filter((m) => !DEFAULT_MODELS.some((d) => d.id === m.id));
   return merged.concat(extras);
@@ -205,10 +205,11 @@ function addMessage(msg) {
   } else {
     const color = msg.color || '#6b7280';
     const initial = (msg.name || '?').trim().charAt(0).toUpperCase();
+    const tint = /^#[0-9a-fA-F]{6}$/.test(color) ? color + '26' : '';
     wrap.innerHTML = `<div class="meta">
       <span class="avatar" style="background:${escapeHtml(color)}">${escapeHtml(initial)}</span>
-      <span>${escapeHtml(msg.name)}</span>${msg.error ? '<span>(błąd)</span>' : ''}
-    </div><div class="bubble">${escapeHtml(msg.text)}</div>`;
+      <span style="color:${escapeHtml(color)}">${escapeHtml(msg.name)}</span>${msg.error ? '<span>(błąd)</span>' : ''}
+    </div><div class="bubble" style="border-left-color:${escapeHtml(color)};${tint ? `background:${tint};` : ''}">${escapeHtml(msg.text)}</div>`;
   }
   messagesEl.appendChild(wrap);
   messagesEl.scrollTop = messagesEl.scrollHeight;

@@ -8,7 +8,7 @@
       "baseUrl": "https://api.mistral.ai/v1",
       "model": "mistral-small-latest",
       "apiKeyEnv": "MISTRAL_API_KEY",
-      "color": "#ff8205"
+      "color": "#fa500f"
     },
     {
       "id": "claude",
@@ -17,7 +17,7 @@
       "baseUrl": "https://api.anthropic.com",
       "model": "claude-sonnet-4-5",
       "apiKeyEnv": "ANTHROPIC_API_KEY",
-      "color": "#c96442"
+      "color": "#d97757"
     },
     {
       "id": "gemini",
@@ -26,7 +26,7 @@
       "baseUrl": "https://generativelanguage.googleapis.com",
       "model": "gemini-3.5-flash-lite",
       "apiKeyEnv": "GOOGLE_API_KEY",
-      "color": "#1a73e8"
+      "color": "#4285f4"
     },
     {
       "id": "gpt",
@@ -35,7 +35,7 @@
       "baseUrl": "https://api.openai.com/v1",
       "model": "gpt-4o-mini",
       "apiKeyEnv": "OPENAI_API_KEY",
-      "color": "#0e9f6e"
+      "color": "#10a37f"
     },
     {
       "id": "deepseek",
@@ -53,7 +53,7 @@
       "baseUrl": "https://api.x.ai/v1",
       "model": "grok-3-latest",
       "apiKeyEnv": "XAI_API_KEY",
-      "color": "#111827"
+      "color": "#3a3f4b"
     },
     {
       "id": "groq-llama",

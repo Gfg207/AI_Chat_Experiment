@@ -47,14 +47,15 @@ function addMessage(msg) {
     if (msg.error) wrap.classList.add('error');
     const color = msg.color || '#6b7280';
     const initial = (msg.name || '?').trim().charAt(0).toUpperCase();
+    const tint = /^#[0-9a-fA-F]{6}$/.test(color) ? color + '26' : '';
     const label = msg.error ? 'błąd' : '';
     wrap.innerHTML = `
       <div class="meta">
         <span class="avatar" style="background:${escapeHtml(color)}">${escapeHtml(initial)}</span>
-        <span>${escapeHtml(msg.name)}</span>
+        <span style="color:${escapeHtml(color)}">${escapeHtml(msg.name)}</span>
         ${label ? `<span>(${label})</span>` : ''}
       </div>
-      <div class="bubble">${escapeHtml(msg.text)}</div>`;
+      <div class="bubble" style="border-left-color:${escapeHtml(color)};${tint ? `background:${tint};` : ''}">${escapeHtml(msg.text)}</div>`;
   }
 
   messagesEl.appendChild(wrap);
