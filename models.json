@@ -6,7 +6,7 @@
       "name": "Mistral",
       "provider": "openai",
       "baseUrl": "https://api.mistral.ai/v1",
-      "model": "mistral-large-latest",
+      "model": "mistral-small-latest",
       "apiKeyEnv": "MISTRAL_API_KEY",
       "color": "#ff8205"
     },
@@ -24,7 +24,7 @@
       "name": "Gemini",
       "provider": "google",
       "baseUrl": "https://generativelanguage.googleapis.com",
-      "model": "gemini-2.5-flash",
+      "model": "gemini-3.5-flash-lite",
       "apiKeyEnv": "GOOGLE_API_KEY",
       "color": "#1a73e8"
     },
@@ -60,7 +60,7 @@
       "name": "Llama (Groq)",
       "provider": "openai",
       "baseUrl": "https://api.groq.com/openai/v1",
-      "model": "llama-3.3-70b-versatile",
+      "model": "llama-3.1-8b-instant",
       "apiKeyEnv": "GROQ_API_KEY",
       "color": "#f55036"
     },

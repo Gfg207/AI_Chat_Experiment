@@ -58,6 +58,11 @@ header p { margin: 2px 0 8px; color: var(--muted); font-size: 0.8rem; }
 .set-actions { display: flex; gap: 10px; }
 .set-actions button { background: var(--accent); color: #fff; border: none; border-radius: 999px; padding: 8px 18px; font-size: 0.85rem; font-weight: 600; cursor: pointer; }
 .set-actions button.ghost { background: transparent; color: var(--muted); border: 1px solid #2c3245; }
+.test-results { margin-top: 12px; display: flex; flex-direction: column; gap: 4px; }
+.test-line { font-size: 0.8rem; color: var(--muted); display: flex; align-items: center; gap: 8px; }
+.test-line .dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
+.test-line.ok { color: #7ee2a8; }
+.test-line.fail { color: #e8a4a3; }
 @media (max-width: 640px) { .msg { max-width: 92%; } }
 </style>
 </head>
@@ -96,25 +101,46 @@ header p { margin: 2px 0 8px; color: var(--muted); font-size: 0.8rem; }
 
 <script>
 const DEFAULT_MODELS = [
-  { id: 'gpt', name: 'ChatGPT', provider: 'openai', baseUrl: 'https://api.openai.com/v1', model: 'gpt-4o-mini', color: '#0e9f6e', key: '', enabled: true },
-  { id: 'claude', name: 'Claude', provider: 'anthropic', baseUrl: 'https://api.anthropic.com', model: 'claude-sonnet-4-5', color: '#c96442', key: '', enabled: true },
-  { id: 'gemini', name: 'Gemini', provider: 'google', baseUrl: 'https://generativelanguage.googleapis.com', model: 'gemini-2.5-flash', color: '#1a73e8', key: '', enabled: true },
-  { id: 'deepseek', name: 'DeepSeek', provider: 'openai', baseUrl: 'https://api.deepseek.com/v1', model: 'deepseek-chat', color: '#4d6bfe', key: '', enabled: true },
-  { id: 'grok', name: 'Grok', provider: 'openai', baseUrl: 'https://api.x.ai/v1', model: 'grok-3-latest', color: '#111827', key: '', enabled: true },
-  { id: 'groq-llama', name: 'Llama (Groq)', provider: 'openai', baseUrl: 'https://api.groq.com/openai/v1', model: 'llama-3.3-70b-versatile', color: '#f55036', key: '', enabled: true },
-  { id: 'mistral', name: 'Mistral', provider: 'openai', baseUrl: 'https://api.mistral.ai/v1', model: 'mistral-large-latest', color: '#ff8205', key: '', enabled: false,
-    hint: 'api.mistral.ai nie zezwala na wywołania z przeglądarki (CORS) — użyj wersji serwerowej z repo' },
+  { id: 'gpt', name: 'ChatGPT', provider: 'openai', baseUrl: 'https://api.openai.com/v1', model: 'gpt-4o-mini', color: '#0e9f6e', key: '', enabled: true,
+    hint: 'OpenAI nie ma darmowego planu — klucz działa dopiero po zasileniu konta (platform.openai.com → Billing)' },
+  { id: 'claude', name: 'Claude', provider: 'anthropic', baseUrl: 'https://api.anthropic.com', model: 'claude-sonnet-4-5', color: '#c96442', key: '', enabled: true,
+    hint: 'Anthropic wymaga opłaconego konta (console.anthropic.com → Billing)' },
+  { id: 'gemini', name: 'Gemini', provider: 'google', baseUrl: 'https://generativelanguage.googleapis.com', model: 'gemini-3.5-flash-lite', color: '#1a73e8', key: '', enabled: true,
+    hint: '✓ DARMOWY klucz: aistudio.google.com/apikey (zaloguj kontem Google → Create API key)' },
+  { id: 'deepseek', name: 'DeepSeek', provider: 'openai', baseUrl: 'https://api.deepseek.com/v1', model: 'deepseek-chat', color: '#4d6bfe', key: '', enabled: true,
+    hint: 'DeepSeek jest płatny (platform.deepseek.com → Top up)' },
+  { id: 'grok', name: 'Grok', provider: 'openai', baseUrl: 'https://api.x.ai/v1', model: 'grok-3-latest', color: '#111827', key: '', enabled: true,
+    hint: 'xAI jest płatny (console.x.ai → billing)' },
+  { id: 'groq-llama', name: 'Llama (Groq)', provider: 'openai', baseUrl: 'https://api.groq.com/openai/v1', model: 'llama-3.1-8b-instant', color: '#f55036', key: '', enabled: true,
+    hint: '✓ DARMOWY klucz: console.groq.com/keys (Create API Key)' },
+  { id: 'mistral', name: 'Mistral', provider: 'openai', baseUrl: 'https://api.mistral.ai/v1', model: 'mistral-small-latest', color: '#ff8205', key: '', enabled: false,
+    hint: 'Darmowy plan na console.mistral.ai — używa mistral-small-latest (mistral-large jest płatny); działa tylko w wersji serwerowej z repo' },
   { id: 'ollama', name: 'Lokalny (Ollama)', provider: 'openai', baseUrl: 'http://localhost:11434/v1', model: 'llama3.1', color: '#6b7280', key: '', enabled: false,
-    hint: 'Wymaga lokalnego Ollama uruchomionego z OLLAMA_ORIGINS=*' }
+    hint: 'Bez klucza, ale wymaga lokalnego Ollama uruchomionego z OLLAMA_ORIGINS=*' }
 ];
 
-const LS_MODELS = 'aice.models.v1';
+const LS_MODELS = 'aice.models.v2';
+const LS_MODELS_V1 = 'aice.models.v1';
 const LS_HISTORY = 'aice.history.v1';
 const TIMEOUT_MS = 90000;
 
-let models = load(LS_MODELS) || structuredClone(DEFAULT_MODELS);
+function loadModels() {
+  const saved = load(LS_MODELS) || load(LS_MODELS_V1);
+  if (!saved) return structuredClone(DEFAULT_MODELS);
+  const byId = Object.fromEntries(saved.map((m) => [m.id, m]));
+  const merged = DEFAULT_MODELS.map((d) => {
+    const s = byId[d.id];
+    if (!s) return structuredClone(d);
+    return { ...s, model: d.model, hint: d.hint };
+  });
+  const extras = saved.filter((m) => !DEFAULT_MODELS.some((d) => d.id === m.id));
+  return merged.concat(extras);
+}
+
+let models = loadModels();
 let history = load(LS_HISTORY) || [];
 let busy = false;
+if (!load(LS_MODELS)) save(LS_MODELS, models);
 
 const messagesEl = document.getElementById('messages');
 const legendEl = document.getElementById('legend');
@@ -353,10 +379,12 @@ function renderSettings() {
       ${m.hint ? `<div class="row"><span class="hint">⚠ ${escapeHtml(m.hint)}</span></div>` : ''}
     </div>`).join('') +
     `<div class="set-actions">
+      <button type="button" id="test-keys">Testuj klucze</button>
       <button type="button" id="add-model">+ Dodaj model</button>
       <button type="button" id="save-settings">Zapisz</button>
       <button type="button" id="restore-defaults" class="ghost">Przywróć domyślne</button>
-    </div>`;
+    </div>
+    <div id="test-results" class="test-results"></div>`;
 
   settingsEl.querySelectorAll('input[data-i], select[data-i]').forEach((el) => {
     el.addEventListener('change', () => {
@@ -372,7 +400,62 @@ function renderSettings() {
       renderLegend();
     });
   });
-  settingsEl.querySelector('#add-model').addEventListener('click', () => {
+  async function testModel(m) {
+  try {
+    if (m.provider === 'openai') {
+      await fetchJson(`${m.baseUrl.replace(/\/$/, '')}/chat/completions`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${m.key.trim()}` },
+        body: JSON.stringify({ model: m.model, messages: [{ role: 'user', content: 'Napisz OK' }], max_tokens: 5 })
+      });
+    } else if (m.provider === 'anthropic') {
+      await fetchJson(`${m.baseUrl.replace(/\/$/, '')}/v1/messages`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'x-api-key': m.key.trim(),
+          'anthropic-version': '2023-06-01',
+          'anthropic-dangerous-direct-browser-access': 'true'
+        },
+        body: JSON.stringify({ model: m.model, messages: [{ role: 'user', content: 'Napisz OK' }], max_tokens: 5 })
+      });
+    } else if (m.provider === 'google') {
+      await fetchJson(
+        `${m.baseUrl.replace(/\/$/, '')}/v1beta/models/${encodeURIComponent(m.model)}:generateContent?key=${encodeURIComponent(m.key.trim())}`,
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ contents: [{ role: 'user', parts: [{ text: 'Napisz OK' }] }], generationConfig: { maxOutputTokens: 5 } })
+        }
+      );
+    } else {
+      throw new Error(`Nieznany dostawca: ${m.provider}`);
+    }
+    return { ok: true };
+  } catch (err) {
+    return { ok: false, message: describeError(err) };
+  }
+}
+
+function renderTestResults(results) {
+  const box = document.getElementById('test-results');
+  box.innerHTML = results
+    .map((r) => `<div class="test-line ${r.ok ? 'ok' : 'fail'}">
+      <span class="dot" style="background:${escapeHtml(r.color)}"></span>
+      ${escapeHtml(r.name)}: ${r.ok ? '✓ działa' : `✗ ${escapeHtml(r.message)}`}
+    </div>`)
+    .join('');
+}
+
+settingsEl.querySelector('#test-keys').addEventListener('click', async () => {
+  const active = models.filter((m) => m.enabled && m.key.trim());
+  const box = document.getElementById('test-results');
+  box.innerHTML = active.length ? '<div class="test-line">Testuję…</div>' : '<div class="test-line fail">Brak włączonych modeli z kluczem.</div>';
+  if (!active.length) return;
+  const results = await Promise.all(active.map(async (m) => ({ name: m.name, color: m.color, ...(await testModel(m)) })));
+  renderTestResults(results);
+});
+settingsEl.querySelector('#add-model').addEventListener('click', () => {
     models.push({ id: 'm' + Date.now(), name: 'Nowy model', provider: 'openai', baseUrl: 'https://api.openai.com/v1', model: 'gpt-4o-mini', color: '#6b7280', key: '', enabled: true });
     save(LS_MODELS, models);
     renderSettings();
