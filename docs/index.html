@@ -129,6 +129,8 @@ const DEFAULT_MODELS = [
     hint: 'Darmowy plan Mistral nie obejmuje już wywołań API (błąd „need a subscription") — odpali dopiero po opłaceniu subskrypcji; wtedy użyj wersji serwerowej lub tej strony' },
   { id: 'ollama', name: 'Lokalny (Ollama)', provider: 'openai', baseUrl: 'http://localhost:11434/v1', model: 'llama3.1', color: '#6b7280', key: '', enabled: false,
     hint: 'Bez klucza, ale wymaga lokalnego Ollama uruchomionego z OLLAMA_ORIGINS=*' },
+  { id: 'nemotron', name: 'Nemotron (NVIDIA)', provider: 'openai', baseUrl: 'https://integrate.api.nvidia.com/v1', model: 'nvidia/nemotron-3-ultra-550b-a55b', color: '#a3e635', key: '', enabled: true,
+    hint: '✓ Darmowy klucz próbny: build.nvidia.com (wybierz model → Get API Key). Bez CORS — działa w wersji serwerowej z repo (node server.js), nie na stronie GitHub Pages' },
   { id: 'lmstudio', name: 'Lokalny (LM Studio)', provider: 'openai', baseUrl: 'http://localhost:1234/v1', model: 'google/gemma-4-e4b', color: '#8b5cf6', key: 'lmstudio', enabled: false,
     hint: 'LM Studio → Developer → Start Server; identyfikator sprawdź przez lms ls albo http://localhost:1234/v1/models. Z https może wymagać wersji serwerowej z repo; z LM Linkiem model może działać na innym Twoim komputerze' }
 ];
@@ -207,7 +209,7 @@ function addMessage(msg) {
     const initial = (msg.name || '?').trim().charAt(0).toUpperCase();
     const tint = /^#[0-9a-fA-F]{6}$/.test(color) ? color + '26' : '';
     wrap.innerHTML = `<div class="meta">
-      <span class="avatar" style="background:${escapeHtml(color)}">${escapeHtml(initial)}</span>
+      <span class="avatar" style="background:${escapeHtml(color)};color:${avatarTextFor(color)}">${escapeHtml(initial)}</span>
       <span style="color:${escapeHtml(color)}">${escapeHtml(msg.name)}</span>${msg.error ? '<span>(błąd)</span>' : ''}
     </div><div class="bubble" style="border-left-color:${escapeHtml(color)};${tint ? `background:${tint};` : ''}">${escapeHtml(msg.text)}</div>`;
   }
@@ -284,6 +286,13 @@ async function fetchJson(url, options) {
   } finally {
     clearTimeout(timer);
   }
+}
+
+function avatarTextFor(color) {
+  if (!/^#[0-9a-fA-F]{6}$/.test(color)) return '#fff';
+  const n = parseInt(color.slice(1), 16);
+  const r = (n >> 16) & 255, g = (n >> 8) & 255, b = n & 255;
+  return (0.299 * r + 0.587 * g + 0.114 * b) > 160 ? '#111' : '#fff';
 }
 
 function cleanThink(text) {

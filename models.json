@@ -72,6 +72,15 @@
       "model": "llama3.1",
       "apiKeyEnv": "",
       "color": "#6b7280"
+    },
+    {
+      "id": "nemotron",
+      "name": "Nemotron (NVIDIA)",
+      "provider": "openai",
+      "baseUrl": "https://integrate.api.nvidia.com/v1",
+      "model": "nvidia/nemotron-3-ultra-550b-a55b",
+      "apiKeyEnv": "NVIDIA_API_KEY",
+      "color": "#a3e635"
     }
   ]
 }

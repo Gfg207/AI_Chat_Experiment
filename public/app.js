@@ -28,6 +28,13 @@ function renderLegend(models) {
     .join('');
 }
 
+function avatarTextFor(color) {
+  if (!/^#[0-9a-fA-F]{6}$/.test(color)) return '#fff';
+  const n = parseInt(color.slice(1), 16);
+  const r = (n >> 16) & 255, g = (n >> 8) & 255, b = n & 255;
+  return (0.299 * r + 0.587 * g + 0.114 * b) > 160 ? '#111' : '#fff';
+}
+
 function addMessage(msg) {
   if (document.getElementById(`msg-${msg.id}`)) return;
 
@@ -51,7 +58,7 @@ function addMessage(msg) {
     const label = msg.error ? 'błąd' : '';
     wrap.innerHTML = `
       <div class="meta">
-        <span class="avatar" style="background:${escapeHtml(color)}">${escapeHtml(initial)}</span>
+        <span class="avatar" style="background:${escapeHtml(color)};color:${avatarTextFor(color)}">${escapeHtml(initial)}</span>
         <span style="color:${escapeHtml(color)}">${escapeHtml(msg.name)}</span>
         ${label ? `<span>(${label})</span>` : ''}
       </div>
