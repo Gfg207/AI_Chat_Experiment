@@ -128,7 +128,9 @@ const DEFAULT_MODELS = [
   { id: 'mistral', name: 'Mistral', provider: 'openai', baseUrl: 'https://api.mistral.ai/v1', model: 'mistral-small-latest', color: '#ff8205', key: '', enabled: false,
     hint: 'Darmowy plan na console.mistral.ai — używa mistral-small-latest (mistral-large jest płatny); działa tylko w wersji serwerowej z repo' },
   { id: 'ollama', name: 'Lokalny (Ollama)', provider: 'openai', baseUrl: 'http://localhost:11434/v1', model: 'llama3.1', color: '#6b7280', key: '', enabled: false,
-    hint: 'Bez klucza, ale wymaga lokalnego Ollama uruchomionego z OLLAMA_ORIGINS=*' }
+    hint: 'Bez klucza, ale wymaga lokalnego Ollama uruchomionego z OLLAMA_ORIGINS=*' },
+  { id: 'lmstudio', name: 'Lokalny (LM Studio)', provider: 'openai', baseUrl: 'http://localhost:1234/v1', model: 'nazwa-wczytanego-modelu', color: '#4a90d9', key: 'lmstudio', enabled: false,
+    hint: 'LM Studio → Developer → Start Server; w polu „model" wpisz identyfikator wczytanego modelu (lms ls). Z https może wymagać wersji serwerowej z repo; z LM Linkiem model może działać na innym Twoim komputerze' }
 ];
 
 const LS_MODELS = 'aice.models.v2';
