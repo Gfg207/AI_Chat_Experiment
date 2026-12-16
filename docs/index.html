@@ -105,15 +105,15 @@ header p { margin: 2px 0 8px; color: var(--muted); font-size: 0.8rem; }
 
 <script>
 const DEFAULT_MODELS = [
-  { id: 'gpt', name: 'ChatGPT', provider: 'openai', baseUrl: 'https://api.openai.com/v1', model: 'gpt-4o-mini', color: '#10a37f', key: '', enabled: true,
+  { id: 'gpt', name: 'ChatGPT', provider: 'openai', baseUrl: 'https://api.openai.com/v1', model: 'gpt-4o-mini', color: '#10a37f', key: '', enabled: false,
     hint: 'OpenAI nie ma darmowego planu — klucz działa dopiero po zasileniu konta (platform.openai.com → Billing)' },
-  { id: 'claude', name: 'Claude', provider: 'anthropic', baseUrl: 'https://api.anthropic.com', model: 'claude-sonnet-4-5', color: '#d97757', key: '', enabled: true,
+  { id: 'claude', name: 'Claude', provider: 'anthropic', baseUrl: 'https://api.anthropic.com', model: 'claude-sonnet-4-5', color: '#d97757', key: '', enabled: false,
     hint: 'Anthropic wymaga opłaconego konta (console.anthropic.com → Billing)' },
   { id: 'gemini', name: 'Gemini', provider: 'google', baseUrl: 'https://generativelanguage.googleapis.com', model: 'gemini-3.5-flash-lite', color: '#4285f4', key: '', enabled: true,
     hint: '✓ DARMOWY klucz: aistudio.google.com/apikey (zaloguj kontem Google → Create API key)' },
-  { id: 'deepseek', name: 'DeepSeek', provider: 'openai', baseUrl: 'https://api.deepseek.com/v1', model: 'deepseek-chat', color: '#4d6bfe', key: '', enabled: true,
+  { id: 'deepseek', name: 'DeepSeek', provider: 'openai', baseUrl: 'https://api.deepseek.com/v1', model: 'deepseek-chat', color: '#4d6bfe', key: '', enabled: false,
     hint: 'DeepSeek jest płatny (platform.deepseek.com → Top up)' },
-  { id: 'grok', name: 'Grok', provider: 'openai', baseUrl: 'https://api.x.ai/v1', model: 'grok-3-latest', color: '#3a3f4b', key: '', enabled: true,
+  { id: 'grok', name: 'Grok', provider: 'openai', baseUrl: 'https://api.x.ai/v1', model: 'grok-3-latest', color: '#3a3f4b', key: '', enabled: false,
     hint: 'xAI jest płatny (console.x.ai → billing)' },
   { id: 'groq-llama', name: 'GPT-OSS (Groq)', provider: 'openai', baseUrl: 'https://api.groq.com/openai/v1', model: 'openai/gpt-oss-120b', color: '#f55036', key: '', enabled: true,
     hint: '✓ DARMOWY klucz: console.groq.com/keys — używa openai/gpt-oss-120b (modele Llama 3.x na Groq są już tylko w planie Enterprise)' },
@@ -148,7 +148,7 @@ function loadModels() {
   const merged = DEFAULT_MODELS.map((d) => {
     const s = byId[d.id];
     if (!s) return structuredClone(d);
-    return { ...s, model: d.model, hint: d.hint, color: d.color, baseUrl: d.baseUrl };
+    return { ...s, model: d.model, hint: d.hint, color: d.color, baseUrl: d.baseUrl, enabled: d.enabled };
   });
   const extras = saved.filter((m) => !DEFAULT_MODELS.some((d) => d.id === m.id));
   return merged.concat(extras);
