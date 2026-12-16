@@ -33,16 +33,6 @@ function apiKeyFor(model) {
   return model.apiKeyEnv ? (process.env[model.apiKeyEnv] || '').trim() : '';
 }
 
-function systemPromptFor(model) {
-  return [
-    `Jesteś ${model.name}, jednym z kilku niezależnych asystentów AI w grupowym czacie.`,
-    'Użytkownik pisze do was wszystkich jednocześnie i widzi każdą wypowiedź.',
-    'Odpowiadaj po polsku, zwięźle (maksymalnie 4 zdania).',
-    'Możesz odnosić się do wypowiedzi innych uczestników, zgadzać się z nimi lub kwestionować je.',
-    'Nie udawaj użytkownika i nie pisz w cudzych imionach.'
-  ].join(' ');
-}
-
 function transcriptMessagesFor(model) {
   const messages = [];
   for (const entry of transcript) {
@@ -139,7 +129,6 @@ async function callAnthropic(model, messages) {
     },
     body: JSON.stringify({
       model: model.model,
-      system: systemPromptFor(model),
       messages,
       max_tokens: model.maxTokens ?? 500,
       temperature: model.temperature ?? 0.8
@@ -159,7 +148,6 @@ async function callGoogle(model, contents) {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
-        systemInstruction: { parts: [{ text: systemPromptFor(model) }] },
         contents,
         generationConfig: {
           temperature: model.temperature ?? 0.8,
@@ -180,10 +168,7 @@ async function callModel(model) {
     throw new Error(`Brak klucza API (${model.apiKeyEnv})`);
   }
   if (model.provider === 'openai') {
-    return callOpenAiCompatible(model, [
-      { role: 'system', content: systemPromptFor(model) },
-      ...transcriptMessagesFor(model)
-    ]);
+    return callOpenAiCompatible(model, transcriptMessagesFor(model));
   }
   if (model.provider === 'anthropic') {
     return callAnthropic(model, anthropicMessagesFor(model));

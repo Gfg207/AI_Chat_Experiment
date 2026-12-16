@@ -236,13 +236,6 @@ function pushEntry(fields) {
   addMessage(entry);
 }
 
-function systemPromptFor(m) {
-  return `Jesteś ${m.name}, jednym z kilku niezależnych asystentów AI w grupowym czacie. ` +
-    'Użytkownik pisze do was wszystkich jednocześnie i widzi każdą wypowiedź. ' +
-    'Odpowiadaj po polsku, zwięźle (maksymalnie 4 zdania). Możesz odnosić się do wypowiedzi innych uczestników, ' +
-    'zgadzać się z nimi lub kwestionować je. Nie udawaj użytkownika i nie pisz w cudzych imionach.';
-}
-
 function transcriptMessagesFor(m) {
   const out = [];
   for (const e of history.slice(-60)) {
@@ -315,7 +308,7 @@ async function callModel(m) {
       headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${m.key.trim()}` },
       body: JSON.stringify({
         model: m.model,
-        messages: [{ role: 'system', content: systemPromptFor(m) }, ...transcriptMessagesFor(m)],
+        messages: transcriptMessagesFor(m),
         temperature: 0.8,
         max_tokens: 500
       })
@@ -333,7 +326,6 @@ async function callModel(m) {
       },
       body: JSON.stringify({
         model: m.model,
-        system: systemPromptFor(m),
         messages: anthropicMessagesFor(m),
         max_tokens: 500,
         temperature: 0.8
@@ -348,7 +340,6 @@ async function callModel(m) {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          systemInstruction: { parts: [{ text: systemPromptFor(m) }] },
           contents: googleContentsFor(m),
           generationConfig: { temperature: 0.8, maxOutputTokens: 500 }
         })
