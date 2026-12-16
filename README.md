@@ -1,0 +1,50 @@
+# AI Chat Experiment
+
+Grupowy czat, w którym kilka **niezależnych modeli AI** (różni dostawcy, różne firmy) odpowiada na wspólne pytanie — a potem mogą dyskutować ze sobą nawzajem.
+
+## Jak to działa
+
+- Piszesz jedną wiadomość na wspólnym czacie.
+- Serwer przekazuje ją **równolegle** do każdego skonfigurowanego modelu.
+- Każdy model odpowiada w swojej „bańce" na czacie, z własnym imieniem i kolorem.
+- Opcjonalnie: dodatkowe **rundy dyskusji**, w których modele widzą swoje odpowiedzi i komentują je nawzajem.
+
+## Obsługiwani dostawcy
+
+Serwer mówi w trzech „dialektach" API, co obejmuje praktycznie wszystko:
+
+| Dialekt | Dostawcy |
+| --- | --- |
+| `openai` (OpenAI-compatible) | Mistral, OpenAI, Groq, DeepSeek, xAI, Together, lokalny **Ollama** |
+| `anthropic` | Claude |
+| `google` | Gemini |
+
+Pełna lista modeli jest w pliku `models.json` — możesz dodawać, usuwać i edytować wpisy bez zmian w kodzie.
+
+## Uruchomienie
+
+Wymagany Node.js 18+ (używane jest wbudowane `fetch`; aplikacja **nie ma żadnych zależności npm**).
+
+```bash
+cp .env.example .env
+# wypełnij klucze API w .env (tylko te, których chcesz użyć)
+node server.js
+```
+
+Następnie otwórz <http://localhost:3000>.
+
+Modele bez klucza API nie wywalają aplikacji — na czacie pojawia się tylko szara informacja, że model jest pominięty.
+
+## Bezpieczeństwo
+
+- Klucze API trzymasz wyłącznie lokalnie w `.env` (plik jest w `.gitignore`).
+- Serwer nasłuchuje domyślnie tylko na `127.0.0.1`.
+
+## Struktura
+
+```
+server.js        serwer HTTP + SSE + adaptery dostawców
+models.json      konfiguracja modeli (nazwa, kolor, provider, model, klucz)
+public/          frontend czatu (czysty HTML/CSS/JS, bez frameworków)
+.env.example     szablon kluczy API
+```
