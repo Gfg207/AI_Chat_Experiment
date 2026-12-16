@@ -44,6 +44,7 @@ header p { margin: 2px 0 8px; color: var(--muted); font-size: 0.8rem; }
 .image-preview .thumb img { width: 64px; height: 64px; object-fit: cover; border-radius: 8px; border: 1px solid #2c3245; }
 .image-preview .thumb button { position: absolute; top: -6px; right: -6px; background: var(--error); color: #fff; border: none; border-radius: 50%; width: 18px; height: 18px; font-size: 0.6rem; cursor: pointer; }
 .msg .bubble .msg-img { max-width: 220px; max-height: 160px; border-radius: 8px; display: block; margin-bottom: 6px; }
+.ping { color: var(--accent); font-weight: 600; }
 .composer-options { display: flex; align-items: center; gap: 14px; margin-top: 10px; font-size: 0.78rem; color: var(--muted); }
 .composer-options select { margin-left: 6px; background: var(--panel-2); color: var(--text); border: 1px solid #2c3245; border-radius: 8px; padding: 3px 8px; }
 .status { flex: 1; text-align: right; }
@@ -290,7 +291,7 @@ function addMessage(msg) {
   if (msg.author === 'user') {
     wrap.innerHTML = `<div class="meta"><span>${escapeHtml(msg.name)}</span></div><div class="bubble">${(msg.images || [])
       .map((src) => `<img class="msg-img" src="${src}" />`)
-      .join('')}${escapeHtml(msg.text)}</div>`;
+      .join('')}${fmtText(msg.text)}</div>`;
   } else if (msg.system) {
     wrap.innerHTML = `<div class="bubble">${escapeHtml(msg.text)}</div>`;
   } else {
@@ -300,7 +301,7 @@ function addMessage(msg) {
     wrap.innerHTML = `<div class="meta">
       <span class="avatar" style="background:${escapeHtml(color)};color:${avatarTextFor(color)}">${escapeHtml(initial)}</span>
       <span style="color:${escapeHtml(color)}">${escapeHtml(msg.name)}</span>${msg.error ? '<span>(błąd)</span>' : ''}
-    </div><div class="bubble" style="border-left-color:${escapeHtml(color)};${tint ? `background:${tint};` : ''}">${escapeHtml(msg.text)}</div>`;
+    </div><div class="bubble" style="border-left-color:${escapeHtml(color)};${tint ? `background:${tint};` : ''}">${fmtText(msg.text)}</div>`;
   }
   messagesEl.appendChild(wrap);
   messagesEl.scrollTop = messagesEl.scrollHeight;
@@ -492,6 +493,29 @@ function describeError(err, baseUrl) {
 }
 
 const thinking = new Set();
+const pendingPings = new Set();
+
+function fmtText(text) {
+  return escapeHtml(text).replace(/(@[\p{L}\p{N}_-]{2,})/gu, '<span class="ping">$1</span>');
+}
+
+function detectPings(text, authorId) {
+  const found = new Set();
+  if (!text.includes('@')) return [];
+  for (const m of models) {
+    if (m.id === authorId || !m.enabled || !m.key.trim()) continue;
+    const name = m.name.toLowerCase();
+    const re = /@([\p{L}\p{N}_-]{2,30})/gu;
+    for (const match of text.matchAll(re)) {
+      const ping = match[1].toLowerCase();
+      if (name === ping || (name.startsWith(ping) && ping.length >= 3)) {
+        found.add(m.id);
+        break;
+      }
+    }
+  }
+  return [...found];
+}
 
 function markThinking(m, on) {
   if (on) thinking.add(m.id);
@@ -509,6 +533,7 @@ async function callAndPush(m) {
   try {
     const text = await callModel(m);
     pushEntry({ author: m.id, name: m.name, color: m.color, text });
+    for (const id of detectPings(text, m.id)) pendingPings.add(id);
     return true;
   } catch (err) {
     pushEntry({ author: m.id, name: m.name, color: m.color, error: true, text: describeError(err, m.baseUrl) });
@@ -522,10 +547,14 @@ async function send() {
   const text = input.value.trim();
   if (!text || busy) return;
   input.value = '';
+  if (!history.some((e) => e.hint)) {
+    pushEntry({ author: 'system', system: true, hint: true, text: '💡 Możesz wołać modele przez @Nazwa (np. @Gemini, @Nemotron) — zawołany odpowie od razu. Modele też mogą się tak wzywać nawzajem.' });
+  }
   const images = pendingImages.slice();
   pendingImages = [];
   renderPreview();
   pushEntry({ author: 'user', name: 'Ty', text, ...(images.length ? { images } : {}) });
+  for (const id of detectPings(text, 'user')) pendingPings.add(id);
   if (autoModeEl.checked) {
     if (!autoRunning) autoLoop();
     return;
@@ -542,6 +571,15 @@ async function send() {
     await Promise.allSettled(active.map((m) => callAndPush(m)));
     if (t < turns - 1) await sleep(400);
   }
+  if (pendingPings.size) {
+    const pinged = [...pendingPings];
+    pendingPings.clear();
+    for (const id of pinged) {
+      const m = models.find((x) => x.id === id);
+      if (m) await callAndPush(m);
+    }
+    pendingPings.clear();
+  }
   setBusy(false);
 }
 
@@ -553,7 +591,14 @@ async function modelLoop(m) {
       const ok = await callAndPush(m);
       consecutiveErrors = ok ? 0 : consecutiveErrors + 1;
       if (!ok && consecutiveErrors >= 3) break;
+      if (pendingPings.has(m.id)) break;
       if (t < turns - 1) await sleep(400);
+    }
+    if (stopRequested || consecutiveErrors >= 3) break;
+    while (pendingPings.has(m.id) && !stopRequested && consecutiveErrors < 3) {
+      pendingPings.delete(m.id);
+      const ok = await callAndPush(m);
+      consecutiveErrors = ok ? 0 : consecutiveErrors + 1;
     }
     if (stopRequested || consecutiveErrors >= 3) break;
     const pause = Number(delayEl.value) > 0 ? Number(delayEl.value) * 1000 : 400;
