@@ -57,10 +57,10 @@
     },
     {
       "id": "groq-llama",
-      "name": "Llama (Groq)",
+      "name": "GPT-OSS (Groq)",
       "provider": "openai",
       "baseUrl": "https://api.groq.com/openai/v1",
-      "model": "llama-3.1-8b-instant",
+      "model": "openai/gpt-oss-120b",
       "apiKeyEnv": "GROQ_API_KEY",
       "color": "#f55036"
     },
