@@ -356,7 +356,7 @@ function describeError(err, baseUrl) {
     const url = baseUrl || '';
     if (/nvidia|integrate\.api/.test(url)) return 'NVIDIA nie zezwala na wywołania z przeglądarki — użyj trasy OpenRouter albo własnego proxy.';
     if (/mistral\.ai/.test(url)) return 'Mistral nie zezwala na wywołania z przeglądarki — uruchom wersję serwerową (node server.js).';
-    if (/localhost|127\.0\.0\.1/.test(url)) return 'Nie udało się połączyć z lokalnym serwerem — sprawdź, czy LM Studio/Ollama działają i czy serwer jest włączony.';
+    if (/localhost|127\.0\.0\.1/.test(url)) return 'Nie udało się połączyć z lokalnym serwerem — sprawdź, czy LM Studio działa, serwer jest włączony (Status: Running) i czy w jego ustawieniach jest włączony CORS.';
     return 'Błąd sieci lub dostawca blokuje wywołania z przeglądarki (CORS).';
   }
   let msg = err.message;

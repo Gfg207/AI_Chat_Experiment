@@ -342,6 +342,18 @@ const server = http.createServer(async (req, res) => {
     return;
   }
 
+  if (req.method === 'GET' && (url.pathname === '/docs' || url.pathname === '/docs/')) {
+    fs.readFile(path.join(ROOT, 'docs', 'index.html'), (err, data) => {
+      if (err) {
+        sendJson(res, 404, { error: 'Not found' });
+        return;
+      }
+      res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
+      res.end(data);
+    });
+    return;
+  }
+
   if (req.method === 'GET' && (url.pathname === '/' || !url.pathname.startsWith('/api/'))) {
     serveStatic(req, res, url.pathname);
     return;
