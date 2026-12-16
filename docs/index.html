@@ -118,11 +118,11 @@ const DEFAULT_MODELS = [
   { id: 'groq-llama', name: 'GPT-OSS (Groq)', provider: 'openai', baseUrl: 'https://api.groq.com/openai/v1', model: 'openai/gpt-oss-120b', color: '#f55036', key: '', enabled: true,
     hint: '✓ DARMOWY klucz: console.groq.com/keys — używa openai/gpt-oss-120b (modele Llama 3.x na Groq są już tylko w planie Enterprise)' },
   { id: 'mistral', name: 'Mistral', provider: 'openai', baseUrl: 'https://api.mistral.ai/v1', model: 'mistral-small-latest', color: '#fa500f', key: '', enabled: false,
-    hint: 'Darmowy plan Mistral nie obejmuje już wywołań API (błąd „need a subscription") — odpali dopiero po opłaceniu subskrypcji; wtedy użyj wersji serwerowej lub tej strony' },
+    hint: 'Darmowy plan Mistral nie obejmuje już wywołań API (błąd „need a subscription") — odpali dopiero po subskrypcji; dodatkowo wymaga proxy lub wersji serwerowej (brak CORS)' },
   { id: 'ollama', name: 'Lokalny (Ollama)', provider: 'openai', baseUrl: 'http://localhost:11434/v1', model: 'llama3.1', color: '#6b7280', key: '', enabled: false,
     hint: 'Bez klucza, ale wymaga lokalnego Ollama uruchomionego z OLLAMA_ORIGINS=*' },
   { id: 'nemotron', name: 'Nemotron (NVIDIA)', provider: 'openai', baseUrl: 'https://integrate.api.nvidia.com/v1', model: 'nvidia/nemotron-3-ultra-550b-a55b', color: '#a3e635', key: '', enabled: false,
-    hint: '✓ Darmowy klucz próbny: build.nvidia.com (Get API Key). NIE działa ze strony GitHub Pages (NVIDIA blokuje przeglądarki) — uruchom wersję serwerową: node server.js + klucz w .env (NVIDIA_API_KEY)' },
+    hint: '✓ Darmowy klucz próbny: build.nvidia.com (Get API Key). Ze strony działa tylko przez własne proxy (pole „Proxy URL" powyżej) albo w wersji serwerowej: node server.js + NVIDIA_API_KEY w .env' },
   { id: 'lmstudio', name: 'Lokalny (LM Studio)', provider: 'openai', baseUrl: 'http://localhost:1234/v1', model: 'google/gemma-4-e4b', color: '#8b5cf6', key: 'lmstudio', enabled: false,
     hint: 'LM Studio → Developer → Start Server; identyfikator sprawdź przez lms ls albo http://localhost:1234/v1/models. Z https może wymagać wersji serwerowej z repo; z LM Linkiem model może działać na innym Twoim komputerze' }
 ];
@@ -130,6 +130,7 @@ const DEFAULT_MODELS = [
 const LS_MODELS = 'aice.models.v2';
 const LS_MODELS_V1 = 'aice.models.v1';
 const LS_HISTORY = 'aice.history.v1';
+const LS_PROXY = 'aice.proxy.v1';
 const TIMEOUT_MS = 90000;
 
 function loadModels() {
@@ -147,8 +148,14 @@ function loadModels() {
 
 let models = loadModels();
 let history = load(LS_HISTORY) || [];
+let proxyUrl = (load(LS_PROXY) || '').trim();
 let busy = false;
 if (!load(LS_MODELS)) save(LS_MODELS, models);
+
+function proxied(url) {
+  if (!proxyUrl) return url;
+  return proxyUrl + (proxyUrl.includes('?') ? '&' : '?') + 'target=' + encodeURIComponent(url);
+}
 
 const messagesEl = document.getElementById('messages');
 const legendEl = document.getElementById('legend');
@@ -292,7 +299,7 @@ function cleanThink(text) {
 
 async function callModel(m) {
   if (m.provider === 'openai') {
-    const data = await fetchJson(`${m.baseUrl.replace(/\/$/, '')}/chat/completions`, {
+    const data = await fetchJson(proxied(`${m.baseUrl.replace(/\/$/, '')}/chat/completions`), {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${m.key.trim()}` },
       body: JSON.stringify({
@@ -305,7 +312,7 @@ async function callModel(m) {
     return cleanThink(data.choices[0].message.content);
   }
   if (m.provider === 'anthropic') {
-    const data = await fetchJson(`${m.baseUrl.replace(/\/$/, '')}/v1/messages`, {
+    const data = await fetchJson(proxied(`${m.baseUrl.replace(/\/$/, '')}/v1/messages`), {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
@@ -325,7 +332,7 @@ async function callModel(m) {
   }
   if (m.provider === 'google') {
     const data = await fetchJson(
-      `${m.baseUrl.replace(/\/$/, '')}/v1beta/models/${encodeURIComponent(m.model)}:generateContent?key=${encodeURIComponent(m.key.trim())}`,
+      proxied(`${m.baseUrl.replace(/\/$/, '')}/v1beta/models/${encodeURIComponent(m.model)}:generateContent?key=${encodeURIComponent(m.key.trim())}`),
       {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -449,7 +456,15 @@ function renderSettings() {
   settingsEl.innerHTML = `<p class="note">
       Klucze API są zapisywane wyłącznie w tej przeglądarce (localStorage) i wysyłane tylko bezpośrednio do wybranego dostawcy.
       Działają z przeglądarki: OpenAI, Anthropic, Google, DeepSeek, xAI, Groq.
-    </p>` +
+    </p>
+    <div class="model-card">
+      <div class="row">
+        <input id="proxy-url" value="${escapeHtml(proxyUrl)}" placeholder="Proxy URL (opcjonalnie) — np. https://twoj-worker.workers.dev?token=TWOJ_TOKEN" style="flex: 1; min-width: 260px;" />
+      </div>
+      <div class="row">
+        <span class="hint">Proxy odblokowuje dostawców bez CORS (NVIDIA, Mistral) — skonfiguruj własny wg proxy/README.md w repo. Przez proxy idą też klucze, więc używaj wyłącznie własnego workera.</span>
+      </div>
+    </div>` +
     models.map((m, i) => `<div class="model-card">
       <div class="row">
         <input type="checkbox" data-i="${i}" name="enabled" ${m.enabled ? 'checked' : ''} title="włączony" />
@@ -494,13 +509,13 @@ function renderSettings() {
   async function testModel(m) {
   try {
     if (m.provider === 'openai') {
-      await fetchJson(`${m.baseUrl.replace(/\/$/, '')}/chat/completions`, {
+      await fetchJson(proxied(`${m.baseUrl.replace(/\/$/, '')}/chat/completions`), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${m.key.trim()}` },
         body: JSON.stringify({ model: m.model, messages: [{ role: 'user', content: 'Napisz OK' }], max_tokens: 5 })
       });
     } else if (m.provider === 'anthropic') {
-      await fetchJson(`${m.baseUrl.replace(/\/$/, '')}/v1/messages`, {
+      await fetchJson(proxied(`${m.baseUrl.replace(/\/$/, '')}/v1/messages`), {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -553,6 +568,11 @@ settingsEl.querySelector('#add-model').addEventListener('click', () => {
     renderLegend();
   });
   settingsEl.querySelector('#save-settings').addEventListener('click', () => {
+    const proxyInput = settingsEl.querySelector('#proxy-url');
+    if (proxyInput) {
+      proxyUrl = proxyInput.value.trim();
+      save(LS_PROXY, proxyUrl);
+    }
     save(LS_MODELS, models);
     renderLegend();
     toggleSettings(false);
