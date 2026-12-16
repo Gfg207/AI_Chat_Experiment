@@ -109,7 +109,7 @@ async function callOpenAiCompatible(model, messages) {
       model: model.model,
       messages,
       temperature: model.temperature ?? 0.8,
-      max_tokens: model.maxTokens ?? 500
+      max_tokens: model.maxTokens ?? 1500
     })
   });
   const data = await res.json();
@@ -130,7 +130,7 @@ async function callAnthropic(model, messages) {
     body: JSON.stringify({
       model: model.model,
       messages,
-      max_tokens: model.maxTokens ?? 500,
+      max_tokens: model.maxTokens ?? 1500,
       temperature: model.temperature ?? 0.8
     })
   });
@@ -151,7 +151,7 @@ async function callGoogle(model, contents) {
         contents,
         generationConfig: {
           temperature: model.temperature ?? 0.8,
-          maxOutputTokens: model.maxTokens ?? 500
+          maxOutputTokens: model.maxTokens ?? 1500
         }
       })
     }

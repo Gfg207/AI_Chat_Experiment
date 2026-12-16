@@ -38,6 +38,12 @@ header p { margin: 2px 0 8px; color: var(--muted); font-size: 0.8rem; }
 .composer button[type='submit'] { padding: 12px 22px; border-radius: 999px; border: none; background: var(--accent); color: #fff; font-size: 0.95rem; font-weight: 600; cursor: pointer; }
 .composer button:disabled { opacity: 0.5; cursor: not-allowed; }
 .composer button.small { background: transparent; color: var(--error); border: 1px solid #2c3245; padding: 4px 14px; font-size: 0.78rem; font-weight: 600; }
+.composer button.attach { background: var(--panel-2); color: var(--text); border: 1px solid #2c3245; border-radius: 999px; padding: 12px 14px; font-size: 1rem; }
+.image-preview { display: flex; gap: 8px; margin-top: 8px; flex-wrap: wrap; }
+.image-preview .thumb { position: relative; }
+.image-preview .thumb img { width: 64px; height: 64px; object-fit: cover; border-radius: 8px; border: 1px solid #2c3245; }
+.image-preview .thumb button { position: absolute; top: -6px; right: -6px; background: var(--error); color: #fff; border: none; border-radius: 50%; width: 18px; height: 18px; font-size: 0.6rem; cursor: pointer; }
+.msg .bubble .msg-img { max-width: 220px; max-height: 160px; border-radius: 8px; display: block; margin-bottom: 6px; }
 .composer-options { display: flex; align-items: center; gap: 14px; margin-top: 10px; font-size: 0.78rem; color: var(--muted); }
 .composer-options select { margin-left: 6px; background: var(--panel-2); color: var(--text); border: 1px solid #2c3245; border-radius: 8px; padding: 3px 8px; }
 .status { flex: 1; text-align: right; }
@@ -85,8 +91,11 @@ header p { margin: 2px 0 8px; color: var(--muted); font-size: 0.8rem; }
 <form id="chat-form" class="composer">
   <div class="composer-row">
     <input id="message-input" type="text" placeholder="Napisz do wszystkich modeli…" autocomplete="off" maxlength="4000" required />
+    <button id="attach-button" type="button" class="attach" title="Dodaj zdjęcie">📎</button>
+    <input id="image-input" type="file" accept="image/*" multiple hidden />
     <button id="send-button" type="submit">Wyślij</button>
   </div>
+  <div id="image-preview" class="image-preview"></div>
   <div class="composer-options">
     <label><input type="checkbox" id="auto-mode" /> 🔁 Ciągła dyskusja AI</label>
     <label>Przerwa między odpowiedziami
@@ -96,6 +105,13 @@ header p { margin: 2px 0 8px; color: var(--muted); font-size: 0.8rem; }
         <option value="15" selected>15 s</option>
         <option value="30">30 s</option>
         <option value="60">60 s</option>
+      </select>
+    </label>
+    <label>Wypowiedzi z rzędu
+      <select id="turns">
+        <option value="1" selected>1</option>
+        <option value="2">2</option>
+        <option value="3">3</option>
       </select>
     </label>
     <span id="status" class="status"></span>
@@ -174,6 +190,10 @@ const sendButton = document.getElementById('send-button');
 const resetButton = document.getElementById('reset-button');
 const autoModeEl = document.getElementById('auto-mode');
 const delayEl = document.getElementById('delay');
+const turnsEl = document.getElementById('turns');
+const attachButton = document.getElementById('attach-button');
+const imageInput = document.getElementById('image-input');
+const imagePreview = document.getElementById('image-preview');
 const stopButton = document.getElementById('stop-button');
 const statusEl = document.getElementById('status');
 
@@ -182,11 +202,72 @@ let stopRequested = false;
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
+let pendingImages = [];
+
+function processImage(file) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => {
+      const img = new Image();
+      img.onload = () => {
+        const max = 1024;
+        const scale = Math.min(1, max / Math.max(img.width, img.height));
+        const canvas = document.createElement('canvas');
+        canvas.width = Math.round(img.width * scale);
+        canvas.height = Math.round(img.height * scale);
+        canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
+        resolve(canvas.toDataURL('image/jpeg', 0.85));
+      };
+      img.onerror = reject;
+      img.src = reader.result;
+    };
+    reader.onerror = reject;
+    reader.readAsDataURL(file);
+  });
+}
+
+function splitDataUrl(dataUrl) {
+  const m = dataUrl.match(/^data:([^;]+);base64,(.*)$/);
+  return m ? { mimeType: m[1], data: m[2] } : null;
+}
+
+function renderPreview() {
+  imagePreview.innerHTML = pendingImages
+    .map((src, i) => `<div class="thumb"><img src="${src}" /><button data-i="${i}" title="Usuń">✕</button></div>`)
+    .join('');
+  imagePreview.querySelectorAll('button').forEach((b) =>
+    b.addEventListener('click', () => {
+      pendingImages.splice(Number(b.dataset.i), 1);
+      renderPreview();
+    })
+  );
+}
+
+attachButton.addEventListener('click', () => imageInput.click());
+imageInput.addEventListener('change', async () => {
+  for (const file of [...imageInput.files].slice(0, 4)) {
+    try {
+      pendingImages.push(await processImage(file));
+    } catch {}
+  }
+  imageInput.value = '';
+  renderPreview();
+});
+
 function load(key) {
   try { return JSON.parse(localStorage.getItem(key)); } catch { return null; }
 }
 function save(key, value) {
-  localStorage.setItem(key, JSON.stringify(value));
+  try {
+    localStorage.setItem(key, JSON.stringify(value));
+  } catch {
+    if (key === LS_HISTORY) {
+      const trimmed = value.map((e, i) => (i < value.length - 10 && e.images ? { ...e, images: undefined } : e));
+      try {
+        localStorage.setItem(key, JSON.stringify(trimmed));
+      } catch {}
+    }
+  }
 }
 function escapeHtml(text) {
   const div = document.createElement('div');
@@ -207,7 +288,9 @@ function addMessage(msg) {
   const wrap = document.createElement('div');
   wrap.className = 'msg' + (msg.author === 'user' ? ' user' : '') + (msg.error ? ' error' : '') + (msg.system ? ' system' : '');
   if (msg.author === 'user') {
-    wrap.innerHTML = `<div class="meta"><span>${escapeHtml(msg.name)}</span></div><div class="bubble">${escapeHtml(msg.text)}</div>`;
+    wrap.innerHTML = `<div class="meta"><span>${escapeHtml(msg.name)}</span></div><div class="bubble">${(msg.images || [])
+      .map((src) => `<img class="msg-img" src="${src}" />`)
+      .join('')}${escapeHtml(msg.text)}</div>`;
   } else if (msg.system) {
     wrap.innerHTML = `<div class="bubble">${escapeHtml(msg.text)}</div>`;
   } else {
@@ -240,9 +323,23 @@ function transcriptMessagesFor(m) {
   const out = [];
   for (const e of history.slice(-60)) {
     if (e.system) continue;
-    if (e.author === 'user') out.push({ role: 'user', content: e.text });
-    else if (e.author === m.id) out.push({ role: 'assistant', content: e.text });
-    else out.push({ role: 'user', content: `${e.name}: ${e.text}` });
+    if (e.author === 'user') {
+      if (e.images && e.images.length) {
+        out.push({
+          role: 'user',
+          content: [
+            { type: 'text', text: e.text },
+            ...e.images.map((url) => ({ type: 'image_url', image_url: { url } }))
+          ]
+        });
+      } else {
+        out.push({ role: 'user', content: e.text });
+      }
+    } else if (e.author === m.id) {
+      out.push({ role: 'assistant', content: e.text });
+    } else {
+      out.push({ role: 'user', content: `${e.name}: ${e.text}` });
+    }
   }
   return out;
 }
@@ -256,9 +353,23 @@ function anthropicMessagesFor(m) {
   };
   for (const e of history.slice(-60)) {
     if (e.system) continue;
-    if (e.author === 'user') push('user', e.text);
-    else if (e.author === m.id) push('assistant', e.text);
-    else push('user', `${e.name}: ${e.text}`);
+    if (e.author === 'user') {
+      if (e.images && e.images.length) {
+        const parts = [];
+        for (const url of e.images) {
+          const p = splitDataUrl(url);
+          if (p) parts.push({ type: 'image', source: { type: 'base64', media_type: p.mimeType, data: p.data } });
+        }
+        parts.push({ type: 'text', text: e.text });
+        out.push({ role: 'user', content: parts });
+      } else {
+        push('user', e.text);
+      }
+    } else if (e.author === m.id) {
+      push('assistant', e.text);
+    } else {
+      push('user', `${e.name}: ${e.text}`);
+    }
   }
   return out;
 }
@@ -267,9 +378,23 @@ function googleContentsFor(m) {
   const out = [];
   for (const e of history.slice(-60)) {
     if (e.system) continue;
-    if (e.author === 'user') out.push({ role: 'user', parts: [{ text: e.text }] });
-    else if (e.author === m.id) out.push({ role: 'model', parts: [{ text: e.text }] });
-    else out.push({ role: 'user', parts: [{ text: `${e.name}: ${e.text}` }] });
+    if (e.author === 'user') {
+      const parts = [];
+      for (const url of e.images || []) {
+        const p = splitDataUrl(url);
+        if (p) parts.push({ inlineData: { mimeType: p.mimeType, data: p.data } });
+      }
+      parts.push({ text: e.text });
+      out.push({ role: 'user', parts });
+    } else if (e.author === m.id) {
+      const last = out[out.length - 1];
+      if (last && last.role === 'model') last.parts.push({ text: e.text });
+      else out.push({ role: 'model', parts: [{ text: e.text }] });
+    } else {
+      const last = out[out.length - 1];
+      if (last && last.role === 'user') last.parts.push({ text: `${e.name}: ${e.text}` });
+      else out.push({ role: 'user', parts: [{ text: `${e.name}: ${e.text}` }] });
+    }
   }
   return out;
 }
@@ -310,7 +435,7 @@ async function callModel(m) {
         model: m.model,
         messages: transcriptMessagesFor(m),
         temperature: 0.8,
-        max_tokens: 500
+        max_tokens: 1500
       })
     });
     return cleanThink(data.choices[0].message.content);
@@ -327,7 +452,7 @@ async function callModel(m) {
       body: JSON.stringify({
         model: m.model,
         messages: anthropicMessagesFor(m),
-        max_tokens: 500,
+        max_tokens: 1500,
         temperature: 0.8
       })
     });
@@ -397,7 +522,10 @@ async function send() {
   const text = input.value.trim();
   if (!text || busy) return;
   input.value = '';
-  pushEntry({ author: 'user', name: 'Ty', text });
+  const images = pendingImages.slice();
+  pendingImages = [];
+  renderPreview();
+  pushEntry({ author: 'user', name: 'Ty', text, ...(images.length ? { images } : {}) });
   if (autoModeEl.checked) {
     if (!autoRunning) autoLoop();
     return;
@@ -409,15 +537,24 @@ async function send() {
     setBusy(false);
     return;
   }
-  await Promise.allSettled(active.map((m) => callAndPush(m)));
+  const turns = Math.min(Math.max(Number(turnsEl.value), 1), 3);
+  for (let t = 0; t < turns; t++) {
+    await Promise.allSettled(active.map((m) => callAndPush(m)));
+    if (t < turns - 1) await sleep(400);
+  }
   setBusy(false);
 }
 
 async function modelLoop(m) {
   let consecutiveErrors = 0;
+  const turns = Math.min(Math.max(Number(turnsEl.value), 1), 3);
   while (!stopRequested && consecutiveErrors < 3) {
-    const ok = await callAndPush(m);
-    consecutiveErrors = ok ? 0 : consecutiveErrors + 1;
+    for (let t = 0; t < turns && !stopRequested; t++) {
+      const ok = await callAndPush(m);
+      consecutiveErrors = ok ? 0 : consecutiveErrors + 1;
+      if (!ok && consecutiveErrors >= 3) break;
+      if (t < turns - 1) await sleep(400);
+    }
     if (stopRequested || consecutiveErrors >= 3) break;
     const pause = Number(delayEl.value) > 0 ? Number(delayEl.value) * 1000 : 400;
     for (let waited = 0; waited < pause && !stopRequested; waited += 250) {
