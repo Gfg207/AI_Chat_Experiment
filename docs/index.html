@@ -37,6 +37,7 @@ header p { margin: 2px 0 8px; color: var(--muted); font-size: 0.8rem; }
 .composer input[type='text']:focus { border-color: var(--accent); }
 .composer button[type='submit'] { padding: 12px 22px; border-radius: 999px; border: none; background: var(--accent); color: #fff; font-size: 0.95rem; font-weight: 600; cursor: pointer; }
 .composer button:disabled { opacity: 0.5; cursor: not-allowed; }
+.composer button.small { background: transparent; color: var(--error); border: 1px solid #2c3245; padding: 4px 14px; font-size: 0.78rem; font-weight: 600; }
 .composer-options { display: flex; align-items: center; gap: 14px; margin-top: 10px; font-size: 0.78rem; color: var(--muted); }
 .composer-options select { margin-left: 6px; background: var(--panel-2); color: var(--text); border: 1px solid #2c3245; border-radius: 8px; padding: 3px 8px; }
 .status { flex: 1; text-align: right; }
@@ -87,7 +88,17 @@ header p { margin: 2px 0 8px; color: var(--muted); font-size: 0.8rem; }
     <button id="send-button" type="submit">Wyślij</button>
   </div>
   <div class="composer-options">
-    <label>Rundy dyskusji między AI
+    <label><input type="checkbox" id="auto-mode" /> 🔁 Ciągła dyskusja AI</label>
+    <label>Przerwa między rundami
+      <select id="delay">
+        <option value="0">0 s</option>
+        <option value="5">5 s</option>
+        <option value="15" selected>15 s</option>
+        <option value="30">30 s</option>
+        <option value="60">60 s</option>
+      </select>
+    </label>
+    <label>Rundy (tryb ręczny)
       <select id="rounds">
         <option value="0" selected>0 — tylko odpowiedzi</option>
         <option value="1">1 runda</option>
@@ -96,6 +107,7 @@ header p { margin: 2px 0 8px; color: var(--muted); font-size: 0.8rem; }
       </select>
     </label>
     <span id="status" class="status"></span>
+    <button id="stop-button" type="button" class="small" hidden>⏹ Stop</button>
   </div>
 </form>
 
@@ -150,7 +162,15 @@ const input = document.getElementById('message-input');
 const sendButton = document.getElementById('send-button');
 const resetButton = document.getElementById('reset-button');
 const roundsSelect = document.getElementById('rounds');
+const autoModeEl = document.getElementById('auto-mode');
+const delayEl = document.getElementById('delay');
+const stopButton = document.getElementById('stop-button');
 const statusEl = document.getElementById('status');
+
+let autoRunning = false;
+let stopRequested = false;
+
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 function load(key) {
   try { return JSON.parse(localStorage.getItem(key)); } catch { return null; }
@@ -200,6 +220,7 @@ function renderAll() {
 function pushEntry(fields) {
   const entry = { id: crypto.randomUUID(), ts: Date.now(), ...fields };
   history.push(entry);
+  if (history.length > 300) history = history.slice(-200);
   save(LS_HISTORY, history);
   addMessage(entry);
 }
@@ -319,32 +340,73 @@ function describeError(err) {
   return err.message;
 }
 
+async function respondRound(label) {
+  pushEntry({ author: 'system', system: true, text: label });
+  const active = models.filter((m) => m.enabled && m.key.trim());
+  if (active.length === 0) {
+    pushEntry({ author: 'system', system: true, text: 'Brak włączonych modeli z kluczem API — otwórz ⚙ Ustawienia.' });
+    return false;
+  }
+  const results = await Promise.allSettled(active.map((m) => callModel(m)));
+  let failed = 0;
+  results.forEach((res, i) => {
+    const m = active[i];
+    if (res.status === 'fulfilled') {
+      pushEntry({ author: m.id, name: m.name, color: m.color, text: res.value });
+    } else {
+      failed++;
+      pushEntry({ author: m.id, name: m.name, color: m.color, error: true, text: describeError(res.reason) });
+    }
+  });
+  return failed < active.length;
+}
+
 async function send() {
   const text = input.value.trim();
   if (!text || busy) return;
   input.value = '';
-  setBusy(true);
   pushEntry({ author: 'user', name: 'Ty', text });
+  if (autoModeEl.checked) {
+    if (!autoRunning) autoLoop();
+    return;
+  }
+  setBusy(true);
   const total = 1 + Number(roundsSelect.value);
   for (let round = 0; round < total; round++) {
-    if (round > 0) pushEntry({ author: 'system', system: true, text: `Runda dyskusji ${round} z ${total - 1}` });
-    const active = models.filter((m) => m.enabled && m.key.trim());
-    if (active.length === 0) {
-      pushEntry({ author: 'system', system: true, text: 'Brak włączonych modeli z kluczem API — otwórz ⚙ Ustawienia.' });
-      break;
-    }
-    const results = await Promise.allSettled(active.map((m) => callModel(m)));
-    results.forEach((res, i) => {
-      const m = active[i];
-      if (res.status === 'fulfilled') {
-        pushEntry({ author: m.id, name: m.name, color: m.color, text: res.value });
-      } else {
-        pushEntry({ author: m.id, name: m.name, color: m.color, error: true, text: describeError(res.reason) });
-      }
-    });
+    const ok = await respondRound(round === 0 ? 'Odpowiedzi modeli' : `Runda dyskusji ${round} z ${total - 1}`);
+    if (!ok) break;
   }
   setBusy(false);
 }
+
+async function autoLoop() {
+  autoRunning = true;
+  stopRequested = false;
+  stopButton.hidden = false;
+  let round = 0;
+  while (!stopRequested) {
+    round++;
+    statusEl.textContent = `Runda ${round} — AI rozmawiają…`;
+    const ok = await respondRound(`Runda ${round}`);
+    if (!ok) {
+      pushEntry({ author: 'system', system: true, text: 'Wszystkie modele zwróciły błąd — zatrzymuję ciągłą dyskusję.' });
+      break;
+    }
+    const delay = Number(delayEl.value);
+    for (let s = delay; s > 0 && !stopRequested; s--) {
+      statusEl.textContent = `Runda ${round} zakończona — następna za ${s} s`;
+      await sleep(1000);
+    }
+  }
+  autoRunning = false;
+  stopButton.hidden = true;
+  statusEl.textContent = stopRequested ? 'Dyskusja zatrzymana.' : '';
+}
+
+stopButton.addEventListener('click', () => {
+  stopRequested = true;
+  statusEl.textContent = 'Zatrzymywanie po bieżącej rundzie…';
+});
 
 function setBusy(value) {
   busy = value;
