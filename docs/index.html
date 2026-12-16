@@ -121,8 +121,8 @@ const DEFAULT_MODELS = [
     hint: 'Darmowy plan Mistral nie obejmuje już wywołań API (błąd „need a subscription") — odpali dopiero po opłaceniu subskrypcji; wtedy użyj wersji serwerowej lub tej strony' },
   { id: 'ollama', name: 'Lokalny (Ollama)', provider: 'openai', baseUrl: 'http://localhost:11434/v1', model: 'llama3.1', color: '#6b7280', key: '', enabled: false,
     hint: 'Bez klucza, ale wymaga lokalnego Ollama uruchomionego z OLLAMA_ORIGINS=*' },
-  { id: 'nemotron', name: 'Nemotron (NVIDIA)', provider: 'openai', baseUrl: 'https://integrate.api.nvidia.com/v1', model: 'nvidia/nemotron-3-ultra-550b-a55b', color: '#a3e635', key: '', enabled: true,
-    hint: '✓ Darmowy klucz próbny: build.nvidia.com (wybierz model → Get API Key). Bez CORS — działa w wersji serwerowej z repo (node server.js), nie na stronie GitHub Pages' },
+  { id: 'nemotron', name: 'Nemotron (NVIDIA)', provider: 'openai', baseUrl: 'https://integrate.api.nvidia.com/v1', model: 'nvidia/nemotron-3-ultra-550b-a55b', color: '#a3e635', key: '', enabled: false,
+    hint: '✓ Darmowy klucz próbny: build.nvidia.com (Get API Key). NIE działa ze strony GitHub Pages (NVIDIA blokuje przeglądarki) — uruchom wersję serwerową: node server.js + klucz w .env (NVIDIA_API_KEY)' },
   { id: 'lmstudio', name: 'Lokalny (LM Studio)', provider: 'openai', baseUrl: 'http://localhost:1234/v1', model: 'google/gemma-4-e4b', color: '#8b5cf6', key: 'lmstudio', enabled: false,
     hint: 'LM Studio → Developer → Start Server; identyfikator sprawdź przez lms ls albo http://localhost:1234/v1/models. Z https może wymagać wersji serwerowej z repo; z LM Linkiem model może działać na innym Twoim komputerze' }
 ];
@@ -341,9 +341,15 @@ async function callModel(m) {
   throw new Error(`Nieznany dostawca: ${m.provider}`);
 }
 
-function describeError(err) {
+function describeError(err, baseUrl) {
   if (err.name === 'AbortError') return 'Przekroczono czas oczekiwania na odpowiedź.';
-  if (err instanceof TypeError) return 'Błąd sieci lub dostawca blokuje wywołania z przeglądarki (CORS).';
+  if (err instanceof TypeError) {
+    const url = baseUrl || '';
+    if (/nvidia|integrate\.api/.test(url)) return 'NVIDIA nie zezwala na wywołania z przeglądarki — uruchom wersję serwerową (node server.js) z kluczem w .env.';
+    if (/mistral\.ai/.test(url)) return 'Mistral nie zezwala na wywołania z przeglądarki — uruchom wersję serwerową (node server.js).';
+    if (/localhost|127\.0\.0\.1/.test(url)) return 'Nie udało się połączyć z lokalnym serwerem — sprawdź, czy LM Studio/Ollama działają i czy serwer jest włączony.';
+    return 'Błąd sieci lub dostawca blokuje wywołania z przeglądarki (CORS).';
+  }
   return err.message;
 }
 
@@ -367,7 +373,7 @@ async function callAndPush(m) {
     pushEntry({ author: m.id, name: m.name, color: m.color, text });
     return true;
   } catch (err) {
-    pushEntry({ author: m.id, name: m.name, color: m.color, error: true, text: describeError(err) });
+    pushEntry({ author: m.id, name: m.name, color: m.color, error: true, text: describeError(err, m.baseUrl) });
     return false;
   } finally {
     markThinking(m, false);
@@ -518,7 +524,7 @@ function renderSettings() {
     }
     return { ok: true };
   } catch (err) {
-    return { ok: false, message: describeError(err) };
+    return { ok: false, message: describeError(err, m.baseUrl) };
   }
 }
 
