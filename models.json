@@ -1,0 +1,122 @@
+{
+  "port": 3000,
+  "models": [
+    {
+      "id": "mistral",
+      "name": "Mistral",
+      "provider": "openai",
+      "baseUrl": "https://api.mistral.ai/v1",
+      "model": "mistral-small-latest",
+      "apiKeyEnv": "MISTRAL_API_KEY",
+      "color": "#fa500f"
+    },
+    {
+      "id": "claude",
+      "name": "Claude",
+      "provider": "anthropic",
+      "baseUrl": "https://api.anthropic.com",
+      "model": "claude-sonnet-4-5",
+      "apiKeyEnv": "ANTHROPIC_API_KEY",
+      "color": "#d97757"
+    },
+    {
+      "id": "gemini",
+      "name": "Gemini",
+      "provider": "google",
+      "baseUrl": "https://generativelanguage.googleapis.com",
+      "model": "gemini-3.5-flash-lite",
+      "apiKeyEnv": "GOOGLE_API_KEY",
+      "color": "#4285f4"
+    },
+    {
+      "id": "gpt",
+      "name": "ChatGPT",
+      "provider": "openai",
+      "baseUrl": "https://api.openai.com/v1",
+      "model": "gpt-4o-mini",
+      "apiKeyEnv": "OPENAI_API_KEY",
+      "color": "#10a37f"
+    },
+    {
+      "id": "deepseek",
+      "name": "DeepSeek",
+      "provider": "openai",
+      "baseUrl": "https://api.deepseek.com/v1",
+      "model": "deepseek-chat",
+      "apiKeyEnv": "DEEPSEEK_API_KEY",
+      "color": "#4d6bfe"
+    },
+    {
+      "id": "grok",
+      "name": "Grok",
+      "provider": "openai",
+      "baseUrl": "https://api.x.ai/v1",
+      "model": "grok-3-latest",
+      "apiKeyEnv": "XAI_API_KEY",
+      "color": "#3a3f4b"
+    },
+    {
+      "id": "groq-llama",
+      "name": "GPT-OSS (Groq)",
+      "provider": "openai",
+      "baseUrl": "https://api.groq.com/openai/v1",
+      "model": "openai/gpt-oss-120b",
+      "apiKeyEnv": "GROQ_API_KEY",
+      "color": "#f55036"
+    },
+    {
+      "id": "ollama",
+      "name": "Lokalny (Ollama)",
+      "provider": "openai",
+      "baseUrl": "http://localhost:11434/v1",
+      "model": "llama3.1",
+      "apiKeyEnv": "",
+      "color": "#6b7280"
+    },
+    {
+      "id": "nemotron",
+      "name": "Nemotron (OpenRouter)",
+      "provider": "openai",
+      "baseUrl": "https://openrouter.ai/api/v1",
+      "model": "nvidia/nemotron-3-ultra-550b-a55b:free",
+      "apiKeyEnv": "OPENROUTER_API_KEY",
+      "color": "#a3e635"
+    },
+    {
+      "id": "glm",
+      "name": "GLM (OpenRouter)",
+      "provider": "openai",
+      "baseUrl": "https://openrouter.ai/api/v1",
+      "model": "z-ai/glm-5.3:free",
+      "apiKeyEnv": "OPENROUTER_API_KEY",
+      "color": "#14b8a6"
+    },
+    {
+      "id": "gemma-or",
+      "name": "Gemma 4 31B (OpenRouter)",
+      "provider": "openai",
+      "baseUrl": "https://openrouter.ai/api/v1",
+      "model": "google/gemma-4-31b-it:free",
+      "apiKeyEnv": "OPENROUTER_API_KEY",
+      "color": "#ea4335"
+    },
+    {
+      "id": "deepseek-hf",
+      "name": "DeepSeek (HuggingFace)",
+      "provider": "openai",
+      "baseUrl": "https://router.huggingface.co/v1",
+      "model": "deepseek-ai/DeepSeek-V4.1-Flash-1214",
+      "apiKeyEnv": "HF_TOKEN",
+      "color": "#0ea5e9"
+    },
+    {
+      "id": "github-models",
+      "name": "GitHub Models (GPT-4o-mini)",
+      "provider": "openai",
+      "baseUrl": "https://models.github.ai/inference",
+      "model": "openai/gpt-4o-mini",
+      "apiKeyEnv": "GITHUB_MODELS_TOKEN",
+      "color": "#57606a"
+    }
+  ]
+}

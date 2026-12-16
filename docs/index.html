@@ -1,0 +1,796 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>AI Chat Experiment</title>
+<style>
+:root {
+  --bg: #0f1117; --panel: #171a23; --panel-2: #1e2230; --text: #e6e8ee;
+  --muted: #8a90a3; --accent: #5b8cff; --user: #2b4a8f; --error: #b3403f;
+  --system: #6b7280; --radius: 14px;
+}
+* { box-sizing: border-box; }
+body { margin: 0; font-family: 'Segoe UI', system-ui, sans-serif; background: var(--bg); color: var(--text); display: flex; flex-direction: column; height: 100vh; }
+header { padding: 14px 20px 10px; background: var(--panel); border-bottom: 1px solid #262b3a; }
+header h1 { margin: 0; font-size: 1.15rem; display: inline; }
+header p { margin: 2px 0 8px; color: var(--muted); font-size: 0.8rem; }
+.hbtns { float: right; display: flex; gap: 8px; }
+.hbtns button { background: var(--panel-2); color: var(--text); border: 1px solid #2c3245; border-radius: 999px; padding: 5px 14px; font-size: 0.8rem; cursor: pointer; }
+.legend { display: flex; flex-wrap: wrap; gap: 6px; }
+.legend-chip { display: inline-flex; align-items: center; gap: 6px; font-size: 0.72rem; padding: 3px 9px; border-radius: 999px; background: var(--panel-2); color: var(--muted); }
+.legend-chip .dot { width: 8px; height: 8px; border-radius: 50%; }
+.legend-chip.off { opacity: 0.45; }
+.messages { flex: 1; overflow-y: auto; padding: 18px 20px; display: flex; flex-direction: column; gap: 13px; }
+.msg { max-width: 78%; display: flex; flex-direction: column; gap: 4px; }
+.msg.user { align-self: flex-end; }
+.msg .bubble { padding: 10px 14px; border-radius: var(--radius); background: var(--panel-2); border-left: 4px solid var(--system); white-space: pre-wrap; word-break: break-word; line-height: 1.45; font-size: 0.93rem; }
+.msg.user .bubble { background: var(--user); border-left-color: var(--user); border-radius: var(--radius) var(--radius) 4px var(--radius); }
+.msg .meta { display: flex; gap: 8px; align-items: center; font-size: 0.73rem; color: var(--muted); }
+.msg .avatar { width: 20px; height: 20px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; font-size: 0.62rem; font-weight: 700; color: #fff; flex-shrink: 0; }
+.msg.error .bubble { background: rgba(179,64,63,.15); border-left-color: var(--error); color: #e8a4a3; }
+.msg.system { align-self: center; }
+.msg.system .bubble { background: transparent; border: none; color: var(--system); font-size: 0.78rem; text-align: center; }
+.composer { padding: 12px 20px 16px; background: var(--panel); border-top: 1px solid #262b3a; }
+.composer-row { display: flex; gap: 10px; }
+.composer input[type='text'] { flex: 1; padding: 12px 16px; border-radius: 999px; border: 1px solid #2c3245; background: var(--panel-2); color: var(--text); font-size: 1rem; outline: none; }
+.composer input[type='text']:focus { border-color: var(--accent); }
+.composer button[type='submit'] { padding: 12px 22px; border-radius: 999px; border: none; background: var(--accent); color: #fff; font-size: 0.95rem; font-weight: 600; cursor: pointer; }
+.composer button:disabled { opacity: 0.5; cursor: not-allowed; }
+.composer button.small { background: transparent; color: var(--error); border: 1px solid #2c3245; padding: 4px 14px; font-size: 0.78rem; font-weight: 600; }
+.composer button.attach { background: var(--panel-2); color: var(--text); border: 1px solid #2c3245; border-radius: 999px; padding: 12px 14px; font-size: 1rem; }
+.image-preview { display: flex; gap: 8px; margin-top: 8px; flex-wrap: wrap; }
+.image-preview .thumb { position: relative; }
+.image-preview .thumb img { width: 64px; height: 64px; object-fit: cover; border-radius: 8px; border: 1px solid #2c3245; }
+.image-preview .thumb button { position: absolute; top: -6px; right: -6px; background: var(--error); color: #fff; border: none; border-radius: 50%; width: 18px; height: 18px; font-size: 0.6rem; cursor: pointer; }
+.msg .bubble .msg-img { max-width: 220px; max-height: 160px; border-radius: 8px; display: block; margin-bottom: 6px; }
+.ping { color: var(--accent); font-weight: 600; }
+.composer-options { display: flex; align-items: center; gap: 14px; margin-top: 10px; font-size: 0.78rem; color: var(--muted); }
+.composer-options select { margin-left: 6px; background: var(--panel-2); color: var(--text); border: 1px solid #2c3245; border-radius: 8px; padding: 3px 8px; }
+.status { flex: 1; text-align: right; }
+#settings { display: none; padding: 14px 20px; background: var(--panel); border-bottom: 1px solid #262b3a; overflow-y: auto; max-height: 55vh; }
+#settings.open { display: block; }
+#settings .note { color: var(--muted); font-size: 0.78rem; margin: 0 0 12px; }
+.model-card { background: var(--panel-2); border: 1px solid #2c3245; border-radius: 12px; padding: 12px; margin-bottom: 10px; }
+.model-card .row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+.model-card .row:first-child { margin-top: 0; align-items: center; }
+.model-card input, .model-card select { background: var(--bg); border: 1px solid #2c3245; color: var(--text); border-radius: 8px; padding: 6px 10px; font-size: 0.85rem; }
+.model-card input[type='checkbox'] { width: auto; }
+.model-card .hint { width: 100%; color: #d9a441; font-size: 0.75rem; }
+.model-card input[name='name'] { width: 130px; }
+.model-card input[name='baseUrl'] { flex: 1; min-width: 200px; }
+.model-card input[name='model'] { width: 200px; }
+.model-card input[name='key'] { width: 220px; }
+.model-card input[name='color'] { width: 70px; padding: 4px; }
+.model-card button { background: transparent; color: var(--muted); border: 1px solid #2c3245; border-radius: 8px; padding: 4px 10px; font-size: 0.78rem; cursor: pointer; }
+.set-actions { display: flex; gap: 10px; }
+.set-actions button { background: var(--accent); color: #fff; border: none; border-radius: 999px; padding: 8px 18px; font-size: 0.85rem; font-weight: 600; cursor: pointer; }
+.set-actions button.ghost { background: transparent; color: var(--muted); border: 1px solid #2c3245; }
+.test-results { margin-top: 12px; display: flex; flex-direction: column; gap: 4px; }
+.test-line { font-size: 0.8rem; color: var(--muted); display: flex; align-items: center; gap: 8px; }
+.test-line .dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
+.test-line.ok { color: #7ee2a8; }
+.test-line.fail { color: #e8a4a3; }
+@media (max-width: 640px) { .msg { max-width: 92%; } }
+</style>
+</head>
+<body>
+<header>
+  <div class="hbtns">
+    <button id="settings-toggle">⚙ Ustawienia</button>
+    <button id="reset-button">Wyczyść czat</button>
+  </div>
+  <h1>AI Chat Experiment</h1>
+  <p>Grupowy czat kilku niezależnych modeli AI — działa w przeglądarce, klucze trzymane lokalnie</p>
+  <div id="legend" class="legend"></div>
+</header>
+
+<div id="settings"></div>
+
+<main id="messages" class="messages"></main>
+
+<form id="chat-form" class="composer">
+  <div class="composer-row">
+    <input id="message-input" type="text" placeholder="Napisz do wszystkich modeli…" autocomplete="off" maxlength="4000" required />
+    <button id="attach-button" type="button" class="attach" title="Dodaj zdjęcie">📎</button>
+    <input id="image-input" type="file" accept="image/*" multiple hidden />
+    <button id="send-button" type="submit">Wyślij</button>
+  </div>
+  <div id="image-preview" class="image-preview"></div>
+  <div class="composer-options">
+    <label><input type="checkbox" id="auto-mode" /> 🔁 Ciągła dyskusja AI</label>
+    <label>Przerwa między odpowiedziami
+      <select id="delay">
+        <option value="0">0 s</option>
+        <option value="5">5 s</option>
+        <option value="15" selected>15 s</option>
+        <option value="30">30 s</option>
+        <option value="60">60 s</option>
+      </select>
+    </label>
+    <label>Wypowiedzi z rzędu
+      <select id="turns">
+        <option value="1" selected>1</option>
+        <option value="2">2</option>
+        <option value="3">3</option>
+      </select>
+    </label>
+    <span id="status" class="status"></span>
+    <button id="stop-button" type="button" class="small" hidden>⏹ Stop</button>
+  </div>
+</form>
+
+<script>
+const DEFAULT_MODELS = [
+  { id: 'gpt', name: 'ChatGPT', provider: 'openai', baseUrl: 'https://api.openai.com/v1', model: 'gpt-4o-mini', color: '#10a37f', key: '', enabled: false,
+    hint: 'OpenAI nie ma darmowego planu — klucz działa dopiero po zasileniu konta (platform.openai.com → Billing)' },
+  { id: 'claude', name: 'Claude', provider: 'anthropic', baseUrl: 'https://api.anthropic.com', model: 'claude-sonnet-4-5', color: '#d97757', key: '', enabled: false,
+    hint: 'Anthropic wymaga opłaconego konta (console.anthropic.com → Billing)' },
+  { id: 'gemini', name: 'Gemini', provider: 'google', baseUrl: 'https://generativelanguage.googleapis.com', model: 'gemini-3.5-flash-lite', color: '#4285f4', key: '', enabled: true,
+    hint: '✓ DARMOWY klucz: aistudio.google.com/apikey (zaloguj kontem Google → Create API key)' },
+  { id: 'deepseek', name: 'DeepSeek', provider: 'openai', baseUrl: 'https://api.deepseek.com/v1', model: 'deepseek-chat', color: '#4d6bfe', key: '', enabled: false,
+    hint: 'DeepSeek jest płatny (platform.deepseek.com → Top up)' },
+  { id: 'grok', name: 'Grok', provider: 'openai', baseUrl: 'https://api.x.ai/v1', model: 'grok-3-latest', color: '#3a3f4b', key: '', enabled: false,
+    hint: 'xAI jest płatny (console.x.ai → billing)' },
+  { id: 'groq-llama', name: 'GPT-OSS (Groq)', provider: 'openai', baseUrl: 'https://api.groq.com/openai/v1', model: 'openai/gpt-oss-120b', color: '#f55036', key: '', enabled: true,
+    hint: '✓ DARMOWY klucz: console.groq.com/keys — używa openai/gpt-oss-120b (modele Llama 3.x na Groq są już tylko w planie Enterprise)' },
+  { id: 'mistral', name: 'Mistral', provider: 'openai', baseUrl: 'https://api.mistral.ai/v1', model: 'mistral-small-latest', color: '#fa500f', key: '', enabled: false,
+    hint: 'Darmowy plan Mistral nie obejmuje już wywołań API (błąd „need a subscription") — odpali dopiero po subskrypcji; dodatkowo wymaga proxy lub wersji serwerowej (brak CORS)' },
+  { id: 'ollama', name: 'Lokalny (Ollama)', provider: 'openai', baseUrl: 'http://localhost:11434/v1', model: 'llama3.1', color: '#6b7280', key: '', enabled: false,
+    hint: 'Bez klucza, ale wymaga lokalnego Ollama uruchomionego z OLLAMA_ORIGINS=*' },
+  { id: 'nemotron', name: 'Nemotron (OpenRouter)', provider: 'openai', baseUrl: 'https://openrouter.ai/api/v1', model: 'nvidia/nemotron-3-ultra-550b-a55b:free', color: '#a3e635', key: '', enabled: true,
+    hint: '✓ DARMOWY przez OpenRouter (jeden klucz obsługuje też GLM i Gemmę poniżej); alternatywnie bezpośrednio z NVIDII: build.nvidia.com + proxy' },
+  { id: 'glm', name: 'GLM (OpenRouter)', provider: 'openai', baseUrl: 'https://openrouter.ai/api/v1', model: 'z-ai/glm-5.3:free', color: '#14b8a6', key: '', enabled: true,
+    hint: '✓ DARMOWY: klucz z openrouter.ai/keys; darmowe modele OpenRouter mają limit ok. 50 zapytań/dzień' },
+  { id: 'gemma-or', name: 'Gemma 4 31B (OpenRouter)', provider: 'openai', baseUrl: 'https://openrouter.ai/api/v1', model: 'google/gemma-4-31b-it:free', color: '#ea4335', key: '', enabled: true,
+    hint: '✓ DARMOWY: ten sam klucz OpenRouter co GLM i Nemotron' },
+  { id: 'deepseek-hf', name: 'DeepSeek (HuggingFace)', provider: 'openai', baseUrl: 'https://router.huggingface.co/v1', model: 'deepseek-ai/DeepSeek-V4.1-Flash-1214', color: '#0ea5e9', key: '', enabled: true,
+    hint: '✓ Token z hf.co/settings/tokens (dowolne konto HF dostaje miesięczne darmowe kredyty inference); DeepSeek bez płacenia DeepSeekowi' },
+  { id: 'github-models', name: 'GitHub Models (GPT-4o-mini)', provider: 'openai', baseUrl: 'https://models.github.ai/inference', model: 'openai/gpt-4o-mini', color: '#57606a', key: '', enabled: false,
+    hint: 'Darmowy z kontem GitHub: PAT z github.com/settings/tokens. Wymaga proxy (pole u góry) — GitHub nie wysyła nagłówków CORS' },
+  { id: 'lmstudio', name: 'Lokalny (LM Studio)', provider: 'openai', baseUrl: 'http://localhost:1234/v1', model: 'google/gemma-4-e4b', color: '#8b5cf6', key: 'lmstudio', enabled: false,
+    hint: 'LM Studio → Developer → Start Server; identyfikator sprawdź przez lms ls albo http://localhost:1234/v1/models. Z https może wymagać wersji serwerowej z repo; z LM Linkiem model może działać na innym Twoim komputerze' }
+];
+
+const LS_MODELS = 'aice.models.v2';
+const LS_MODELS_V1 = 'aice.models.v1';
+const LS_HISTORY = 'aice.history.v1';
+const LS_PROXY = 'aice.proxy.v1';
+const TIMEOUT_MS = 90000;
+
+function loadModels() {
+  const saved = load(LS_MODELS) || load(LS_MODELS_V1);
+  if (!saved) return structuredClone(DEFAULT_MODELS);
+  const byId = Object.fromEntries(saved.map((m) => [m.id, m]));
+  const merged = DEFAULT_MODELS.map((d) => {
+    const s = byId[d.id];
+    if (!s) return structuredClone(d);
+    return { ...s, name: d.name, model: d.model, hint: d.hint, color: d.color, baseUrl: d.baseUrl, enabled: d.enabled };
+  });
+  const extras = saved.filter((m) => !DEFAULT_MODELS.some((d) => d.id === m.id));
+  return merged.concat(extras);
+}
+
+let models = loadModels();
+let history = load(LS_HISTORY) || [];
+let proxyUrl = (load(LS_PROXY) || '').trim();
+let busy = false;
+if (!load(LS_MODELS)) save(LS_MODELS, models);
+
+function proxied(url) {
+  if (!proxyUrl) return url;
+  return proxyUrl + (proxyUrl.includes('?') ? '&' : '?') + 'target=' + encodeURIComponent(url);
+}
+
+const messagesEl = document.getElementById('messages');
+const legendEl = document.getElementById('legend');
+const settingsEl = document.getElementById('settings');
+const form = document.getElementById('chat-form');
+const input = document.getElementById('message-input');
+const sendButton = document.getElementById('send-button');
+const resetButton = document.getElementById('reset-button');
+const autoModeEl = document.getElementById('auto-mode');
+const delayEl = document.getElementById('delay');
+const turnsEl = document.getElementById('turns');
+const attachButton = document.getElementById('attach-button');
+const imageInput = document.getElementById('image-input');
+const imagePreview = document.getElementById('image-preview');
+const stopButton = document.getElementById('stop-button');
+const statusEl = document.getElementById('status');
+
+let autoRunning = false;
+let stopRequested = false;
+
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+let pendingImages = [];
+
+function processImage(file) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => {
+      const img = new Image();
+      img.onload = () => {
+        const max = 1024;
+        const scale = Math.min(1, max / Math.max(img.width, img.height));
+        const canvas = document.createElement('canvas');
+        canvas.width = Math.round(img.width * scale);
+        canvas.height = Math.round(img.height * scale);
+        canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
+        resolve(canvas.toDataURL('image/jpeg', 0.85));
+      };
+      img.onerror = reject;
+      img.src = reader.result;
+    };
+    reader.onerror = reject;
+    reader.readAsDataURL(file);
+  });
+}
+
+function splitDataUrl(dataUrl) {
+  const m = dataUrl.match(/^data:([^;]+);base64,(.*)$/);
+  return m ? { mimeType: m[1], data: m[2] } : null;
+}
+
+function renderPreview() {
+  imagePreview.innerHTML = pendingImages
+    .map((src, i) => `<div class="thumb"><img src="${src}" /><button data-i="${i}" title="Usuń">✕</button></div>`)
+    .join('');
+  imagePreview.querySelectorAll('button').forEach((b) =>
+    b.addEventListener('click', () => {
+      pendingImages.splice(Number(b.dataset.i), 1);
+      renderPreview();
+    })
+  );
+}
+
+attachButton.addEventListener('click', () => imageInput.click());
+imageInput.addEventListener('change', async () => {
+  for (const file of [...imageInput.files].slice(0, 4)) {
+    try {
+      pendingImages.push(await processImage(file));
+    } catch {}
+  }
+  imageInput.value = '';
+  renderPreview();
+});
+
+function load(key) {
+  try { return JSON.parse(localStorage.getItem(key)); } catch { return null; }
+}
+function save(key, value) {
+  try {
+    localStorage.setItem(key, JSON.stringify(value));
+  } catch {
+    if (key === LS_HISTORY) {
+      const trimmed = value.map((e, i) => (i < value.length - 10 && e.images ? { ...e, images: undefined } : e));
+      try {
+        localStorage.setItem(key, JSON.stringify(trimmed));
+      } catch {}
+    }
+  }
+}
+function escapeHtml(text) {
+  const div = document.createElement('div');
+  div.textContent = text;
+  return div.innerHTML;
+}
+
+function renderLegend() {
+  legendEl.innerHTML = models
+    .map((m) => `<span class="legend-chip ${m.enabled && m.key.trim() ? '' : 'off'}">
+      <span class="dot" style="background:${escapeHtml(m.color || '#666')}"></span>
+      ${escapeHtml(m.name)}${m.enabled && m.key.trim() ? '' : ' (wyłączony)'}
+    </span>`)
+    .join('');
+}
+
+function addMessage(msg) {
+  const wrap = document.createElement('div');
+  wrap.className = 'msg' + (msg.author === 'user' ? ' user' : '') + (msg.error ? ' error' : '') + (msg.system ? ' system' : '');
+  if (msg.author === 'user') {
+    wrap.innerHTML = `<div class="meta"><span>${escapeHtml(msg.name)}</span></div><div class="bubble">${(msg.images || [])
+      .map((src) => `<img class="msg-img" src="${src}" />`)
+      .join('')}${fmtText(msg.text)}</div>`;
+  } else if (msg.system) {
+    wrap.innerHTML = `<div class="bubble">${escapeHtml(msg.text)}</div>`;
+  } else {
+    const color = msg.color || '#6b7280';
+    const initial = (msg.name || '?').trim().charAt(0).toUpperCase();
+    const tint = /^#[0-9a-fA-F]{6}$/.test(color) ? color + '26' : '';
+    wrap.innerHTML = `<div class="meta">
+      <span class="avatar" style="background:${escapeHtml(color)};color:${avatarTextFor(color)}">${escapeHtml(initial)}</span>
+      <span style="color:${escapeHtml(color)}">${escapeHtml(msg.name)}</span>${msg.error ? '<span>(błąd)</span>' : ''}
+    </div><div class="bubble" style="border-left-color:${escapeHtml(color)};${tint ? `background:${tint};` : ''}">${fmtText(msg.text)}</div>`;
+  }
+  messagesEl.appendChild(wrap);
+  messagesEl.scrollTop = messagesEl.scrollHeight;
+}
+
+function renderAll() {
+  messagesEl.innerHTML = '';
+  history.forEach(addMessage);
+}
+
+function pushEntry(fields) {
+  const entry = { id: crypto.randomUUID(), ts: Date.now(), ...fields };
+  history.push(entry);
+  if (history.length > 300) history = history.slice(-200);
+  save(LS_HISTORY, history);
+  addMessage(entry);
+}
+
+function transcriptMessagesFor(m) {
+  const out = [];
+  for (const e of history.slice(-60)) {
+    if (e.system) continue;
+    if (e.author === 'user') {
+      if (e.images && e.images.length) {
+        out.push({
+          role: 'user',
+          content: [
+            { type: 'text', text: e.text },
+            ...e.images.map((url) => ({ type: 'image_url', image_url: { url } }))
+          ]
+        });
+      } else {
+        out.push({ role: 'user', content: e.text });
+      }
+    } else if (e.author === m.id) {
+      out.push({ role: 'assistant', content: e.text });
+    } else {
+      out.push({ role: 'user', content: `${e.name}: ${e.text}` });
+    }
+  }
+  return out;
+}
+
+function anthropicMessagesFor(m) {
+  const out = [];
+  const push = (role, content) => {
+    const last = out[out.length - 1];
+    if (last && last.role === role) last.content += `\n\n${content}`;
+    else out.push({ role, content });
+  };
+  for (const e of history.slice(-60)) {
+    if (e.system) continue;
+    if (e.author === 'user') {
+      if (e.images && e.images.length) {
+        const parts = [];
+        for (const url of e.images) {
+          const p = splitDataUrl(url);
+          if (p) parts.push({ type: 'image', source: { type: 'base64', media_type: p.mimeType, data: p.data } });
+        }
+        parts.push({ type: 'text', text: e.text });
+        out.push({ role: 'user', content: parts });
+      } else {
+        push('user', e.text);
+      }
+    } else if (e.author === m.id) {
+      push('assistant', e.text);
+    } else {
+      push('user', `${e.name}: ${e.text}`);
+    }
+  }
+  return out;
+}
+
+function googleContentsFor(m) {
+  const out = [];
+  for (const e of history.slice(-60)) {
+    if (e.system) continue;
+    if (e.author === 'user') {
+      const parts = [];
+      for (const url of e.images || []) {
+        const p = splitDataUrl(url);
+        if (p) parts.push({ inlineData: { mimeType: p.mimeType, data: p.data } });
+      }
+      parts.push({ text: e.text });
+      out.push({ role: 'user', parts });
+    } else if (e.author === m.id) {
+      const last = out[out.length - 1];
+      if (last && last.role === 'model') last.parts.push({ text: e.text });
+      else out.push({ role: 'model', parts: [{ text: e.text }] });
+    } else {
+      const last = out[out.length - 1];
+      if (last && last.role === 'user') last.parts.push({ text: `${e.name}: ${e.text}` });
+      else out.push({ role: 'user', parts: [{ text: `${e.name}: ${e.text}` }] });
+    }
+  }
+  return out;
+}
+
+async function fetchJson(url, options) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
+  try {
+    const res = await fetch(url, { ...options, signal: controller.signal });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      const msg = data.error?.message || data.message || data.detail || '';
+      throw new Error(`HTTP ${res.status}${msg ? `: ${msg}` : ''}`);
+    }
+    return data;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+function avatarTextFor(color) {
+  if (!/^#[0-9a-fA-F]{6}$/.test(color)) return '#fff';
+  const n = parseInt(color.slice(1), 16);
+  const r = (n >> 16) & 255, g = (n >> 8) & 255, b = n & 255;
+  return (0.299 * r + 0.587 * g + 0.114 * b) > 160 ? '#111' : '#fff';
+}
+
+function cleanThink(text) {
+  return text.replace(/<think>[\s\S]*?<\/think>/gi, '').replace(/<think>[\s\S]*$/i, '').trim();
+}
+
+async function callModel(m) {
+  if (m.provider === 'openai') {
+    const data = await fetchJson(proxied(`${m.baseUrl.replace(/\/$/, '')}/chat/completions`), {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${m.key.trim()}` },
+      body: JSON.stringify({
+        model: m.model,
+        messages: transcriptMessagesFor(m),
+        temperature: 0.8,
+        max_tokens: 1500
+      })
+    });
+    return cleanThink(data.choices[0].message.content);
+  }
+  if (m.provider === 'anthropic') {
+    const data = await fetchJson(proxied(`${m.baseUrl.replace(/\/$/, '')}/v1/messages`), {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'x-api-key': m.key.trim(),
+        'anthropic-version': '2023-06-01',
+        'anthropic-dangerous-direct-browser-access': 'true'
+      },
+      body: JSON.stringify({
+        model: m.model,
+        messages: anthropicMessagesFor(m),
+        max_tokens: 1500,
+        temperature: 0.8
+      })
+    });
+    return cleanThink(data.content.filter((b) => b.type === 'text').map((b) => b.text).join('\n'));
+  }
+  if (m.provider === 'google') {
+    const data = await fetchJson(
+      proxied(`${m.baseUrl.replace(/\/$/, '')}/v1beta/models/${encodeURIComponent(m.model)}:generateContent?key=${encodeURIComponent(m.key.trim())}`),
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          contents: googleContentsFor(m),
+          generationConfig: { temperature: 0.8, maxOutputTokens: 500 }
+        })
+      }
+    );
+    return cleanThink(data.candidates[0].content.parts.map((p) => p.text).filter(Boolean).join('\n'));
+  }
+  throw new Error(`Nieznany dostawca: ${m.provider}`);
+}
+
+function describeError(err, baseUrl) {
+  if (err.name === 'AbortError') return 'Przekroczono czas oczekiwania na odpowiedź.';
+  if (err instanceof TypeError) {
+    const url = baseUrl || '';
+    if (/nvidia|integrate\.api/.test(url)) return 'NVIDIA nie zezwala na wywołania z przeglądarki — użyj trasy OpenRouter albo własnego proxy.';
+    if (/mistral\.ai/.test(url)) return 'Mistral nie zezwala na wywołania z przeglądarki — uruchom wersję serwerową (node server.js).';
+    if (/localhost|127\.0\.0\.1/.test(url)) return 'Nie udało się połączyć z lokalnym serwerem — sprawdź, czy LM Studio działa, serwer jest włączony (Status: Running) i czy w jego ustawieniach jest włączony CORS.';
+    return 'Błąd sieci lub dostawca blokuje wywołania z przeglądarki (CORS).';
+  }
+  let msg = err.message;
+  if (/Provider returned error/i.test(msg)) msg += ' — darmowy dostawca u OpenRouter chwilowo niedostępny lub limit wyczerpany, spróbuj ponownie za chwilę';
+  if (/\b401\b|Missing Authentication|no auth credentials/i.test(msg)) msg += ' — sprawdź, czy klucz API jest wpisany w tym wierszu ustawień';
+  if (/\b403\b/.test(msg) && /huggingface|hf\.co/i.test(baseUrl || '')) msg += ' — token HF bez uprawnienia „Make calls to Inference Providers": utwórz nowy (fine-grained) z tym uprawnieniem zaznaczonym albo użyj tokenu typu classic';
+  return msg;
+}
+
+const thinking = new Set();
+const pendingPings = new Set();
+
+function fmtText(text) {
+  return escapeHtml(text).replace(/(@[\p{L}\p{N}_-]{2,})/gu, '<span class="ping">$1</span>');
+}
+
+function detectPings(text, authorId) {
+  const found = new Set();
+  if (!text.includes('@')) return [];
+  for (const m of models) {
+    if (m.id === authorId || !m.enabled || !m.key.trim()) continue;
+    const name = m.name.toLowerCase();
+    const re = /@([\p{L}\p{N}_-]{2,30})/gu;
+    for (const match of text.matchAll(re)) {
+      const ping = match[1].toLowerCase();
+      if (name === ping || (name.startsWith(ping) && ping.length >= 3)) {
+        found.add(m.id);
+        break;
+      }
+    }
+  }
+  return [...found];
+}
+
+function markThinking(m, on) {
+  if (on) thinking.add(m.id);
+  else thinking.delete(m.id);
+  if (thinking.size) {
+    const names = [...thinking].map((id) => (models.find((x) => x.id === id) || {}).name || id);
+    statusEl.textContent = `Piszą: ${names.join(', ')}`;
+  } else if (!autoRunning) {
+    statusEl.textContent = '';
+  }
+}
+
+async function callAndPush(m) {
+  markThinking(m, true);
+  try {
+    const text = await callModel(m);
+    pushEntry({ author: m.id, name: m.name, color: m.color, text });
+    for (const id of detectPings(text, m.id)) pendingPings.add(id);
+    return true;
+  } catch (err) {
+    pushEntry({ author: m.id, name: m.name, color: m.color, error: true, text: describeError(err, m.baseUrl) });
+    return false;
+  } finally {
+    markThinking(m, false);
+  }
+}
+
+async function send() {
+  const text = input.value.trim();
+  if (!text || busy) return;
+  input.value = '';
+  if (!history.some((e) => e.hint)) {
+    pushEntry({ author: 'system', system: true, hint: true, text: '💡 Możesz wołać modele przez @Nazwa (np. @Gemini, @Nemotron) — zawołany odpowie od razu. Modele też mogą się tak wzywać nawzajem.' });
+  }
+  const images = pendingImages.slice();
+  pendingImages = [];
+  renderPreview();
+  pushEntry({ author: 'user', name: 'Ty', text, ...(images.length ? { images } : {}) });
+  for (const id of detectPings(text, 'user')) pendingPings.add(id);
+  if (autoModeEl.checked) {
+    if (!autoRunning) autoLoop();
+    return;
+  }
+  setBusy(true);
+  const active = models.filter((m) => m.enabled && m.key.trim());
+  if (active.length === 0) {
+    pushEntry({ author: 'system', system: true, text: 'Brak włączonych modeli z kluczem API — otwórz ⚙ Ustawienia.' });
+    setBusy(false);
+    return;
+  }
+  const turns = Math.min(Math.max(Number(turnsEl.value), 1), 3);
+  for (let t = 0; t < turns; t++) {
+    await Promise.allSettled(active.map((m) => callAndPush(m)));
+    if (t < turns - 1) await sleep(400);
+  }
+  if (pendingPings.size) {
+    const pinged = [...pendingPings];
+    pendingPings.clear();
+    for (const id of pinged) {
+      const m = models.find((x) => x.id === id);
+      if (m) await callAndPush(m);
+    }
+    pendingPings.clear();
+  }
+  setBusy(false);
+}
+
+async function modelLoop(m) {
+  let consecutiveErrors = 0;
+  const turns = Math.min(Math.max(Number(turnsEl.value), 1), 3);
+  while (!stopRequested && consecutiveErrors < 3) {
+    for (let t = 0; t < turns && !stopRequested; t++) {
+      const ok = await callAndPush(m);
+      consecutiveErrors = ok ? 0 : consecutiveErrors + 1;
+      if (!ok && consecutiveErrors >= 3) break;
+      if (pendingPings.has(m.id)) break;
+      if (t < turns - 1) await sleep(400);
+    }
+    if (stopRequested || consecutiveErrors >= 3) break;
+    while (pendingPings.has(m.id) && !stopRequested && consecutiveErrors < 3) {
+      pendingPings.delete(m.id);
+      const ok = await callAndPush(m);
+      consecutiveErrors = ok ? 0 : consecutiveErrors + 1;
+    }
+    if (stopRequested || consecutiveErrors >= 3) break;
+    const pause = Number(delayEl.value) > 0 ? Number(delayEl.value) * 1000 : 400;
+    for (let waited = 0; waited < pause && !stopRequested; waited += 250) {
+      await sleep(Math.min(250, pause - waited));
+    }
+  }
+  return consecutiveErrors >= 3;
+}
+
+async function autoLoop() {
+  autoRunning = true;
+  stopRequested = false;
+  stopButton.hidden = false;
+  const active = models.filter((m) => m.enabled && m.key.trim());
+  if (active.length === 0) {
+    pushEntry({ author: 'system', system: true, text: 'Brak włączonych modeli z kluczem API — otwórz ⚙ Ustawienia.' });
+  } else {
+    const dead = (await Promise.all(active.map((m) => modelLoop(m)))).filter(Boolean).length;
+    if (!stopRequested && dead === active.length) {
+      pushEntry({ author: 'system', system: true, text: 'Wszystkie modele zwracają błędy — zatrzymuję ciągłą dyskusję.' });
+    }
+  }
+  autoRunning = false;
+  stopButton.hidden = true;
+  statusEl.textContent = stopRequested ? 'Dyskusja zatrzymana.' : '';
+}
+
+stopButton.addEventListener('click', () => {
+  stopRequested = true;
+  statusEl.textContent = 'Zatrzymywanie po bieżącej rundzie…';
+});
+
+function setBusy(value) {
+  busy = value;
+  sendButton.disabled = busy;
+  input.disabled = busy;
+  statusEl.textContent = busy ? 'Modele myślą…' : '';
+  if (!busy) input.focus();
+}
+
+function renderSettings() {
+  settingsEl.innerHTML = `<p class="note">
+      Klucze API są zapisywane wyłącznie w tej przeglądarce (localStorage) i wysyłane tylko bezpośrednio do wybranego dostawcy.
+      Działają z przeglądarki: OpenAI, Anthropic, Google, DeepSeek, xAI, Groq.
+    </p>
+    <div class="model-card">
+      <div class="row">
+        <input id="proxy-url" value="${escapeHtml(proxyUrl)}" placeholder="Proxy URL (opcjonalnie) — np. https://twoj-worker.workers.dev?token=TWOJ_TOKEN" style="flex: 1; min-width: 260px;" />
+      </div>
+      <div class="row">
+        <span class="hint">Proxy odblokowuje dostawców bez CORS (NVIDIA, Mistral) — skonfiguruj własny wg proxy/README.md w repo. Przez proxy idą też klucze, więc używaj wyłącznie własnego workera.</span>
+      </div>
+    </div>` +
+    models.map((m, i) => `<div class="model-card">
+      <div class="row">
+        <input type="checkbox" data-i="${i}" name="enabled" ${m.enabled ? 'checked' : ''} title="włączony" />
+        <input name="name" data-i="${i}" value="${escapeHtml(m.name)}" placeholder="Nazwa" />
+        <select name="provider" data-i="${i}">
+          <option value="openai" ${m.provider === 'openai' ? 'selected' : ''}>OpenAI-compatible</option>
+          <option value="anthropic" ${m.provider === 'anthropic' ? 'selected' : ''}>Anthropic</option>
+          <option value="google" ${m.provider === 'google' ? 'selected' : ''}>Google</option>
+        </select>
+        <input name="color" type="color" data-i="${i}" value="${escapeHtml(m.color || '#6b7280')}" />
+        <button data-del="${i}" title="Usuń model">✕</button>
+      </div>
+      <div class="row">
+        <input name="baseUrl" data-i="${i}" value="${escapeHtml(m.baseUrl)}" placeholder="Base URL" />
+        <input name="model" data-i="${i}" value="${escapeHtml(m.model)}" placeholder="Identyfikator modelu" />
+        <input name="key" type="password" data-i="${i}" value="${escapeHtml(m.key || '')}" placeholder="Klucz API" />
+      </div>
+      ${m.hint ? `<div class="row"><span class="hint">⚠ ${escapeHtml(m.hint)}</span></div>` : ''}
+    </div>`).join('') +
+    `<div class="set-actions">
+      <button type="button" id="test-keys">Testuj klucze</button>
+      <button type="button" id="add-model">+ Dodaj model</button>
+      <button type="button" id="save-settings">Zapisz</button>
+      <button type="button" id="restore-defaults" class="ghost">Przywróć domyślne</button>
+    </div>
+    <div id="test-results" class="test-results"></div>`;
+
+  settingsEl.querySelectorAll('input[data-i], select[data-i]').forEach((el) => {
+    el.addEventListener('change', () => {
+      models[Number(el.dataset.i)][el.name] = el.type === 'checkbox' ? el.checked : el.value;
+      renderLegend();
+    });
+  });
+  settingsEl.querySelectorAll('button[data-del]').forEach((el) => {
+    el.addEventListener('click', () => {
+      models.splice(Number(el.dataset.del), 1);
+      save(LS_MODELS, models);
+      renderSettings();
+      renderLegend();
+    });
+  });
+  async function testModel(m) {
+  try {
+    if (m.provider === 'openai') {
+      await fetchJson(proxied(`${m.baseUrl.replace(/\/$/, '')}/chat/completions`), {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${m.key.trim()}` },
+        body: JSON.stringify({ model: m.model, messages: [{ role: 'user', content: 'Napisz OK' }], max_tokens: 5 })
+      });
+    } else if (m.provider === 'anthropic') {
+      await fetchJson(proxied(`${m.baseUrl.replace(/\/$/, '')}/v1/messages`), {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'x-api-key': m.key.trim(),
+          'anthropic-version': '2023-06-01',
+          'anthropic-dangerous-direct-browser-access': 'true'
+        },
+        body: JSON.stringify({ model: m.model, messages: [{ role: 'user', content: 'Napisz OK' }], max_tokens: 5 })
+      });
+    } else if (m.provider === 'google') {
+      await fetchJson(
+        `${m.baseUrl.replace(/\/$/, '')}/v1beta/models/${encodeURIComponent(m.model)}:generateContent?key=${encodeURIComponent(m.key.trim())}`,
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ contents: [{ role: 'user', parts: [{ text: 'Napisz OK' }] }], generationConfig: { maxOutputTokens: 5 } })
+        }
+      );
+    } else {
+      throw new Error(`Nieznany dostawca: ${m.provider}`);
+    }
+    return { ok: true };
+  } catch (err) {
+    return { ok: false, message: describeError(err, m.baseUrl) };
+  }
+}
+
+function renderTestResults(results) {
+  const box = document.getElementById('test-results');
+  box.innerHTML = results
+    .map((r) => `<div class="test-line ${r.ok ? 'ok' : 'fail'}">
+      <span class="dot" style="background:${escapeHtml(r.color)}"></span>
+      ${escapeHtml(r.name)}: ${r.ok ? '✓ działa' : `✗ ${escapeHtml(r.message)}`}
+    </div>`)
+    .join('');
+}
+
+settingsEl.querySelector('#test-keys').addEventListener('click', async () => {
+  const active = models.filter((m) => m.enabled && m.key.trim());
+  const box = document.getElementById('test-results');
+  box.innerHTML = active.length ? '<div class="test-line">Testuję…</div>' : '<div class="test-line fail">Brak włączonych modeli z kluczem.</div>';
+  if (!active.length) return;
+  const results = await Promise.all(active.map(async (m) => ({ name: m.name, color: m.color, ...(await testModel(m)) })));
+  renderTestResults(results);
+});
+settingsEl.querySelector('#add-model').addEventListener('click', () => {
+    models.push({ id: 'm' + Date.now(), name: 'Nowy model', provider: 'openai', baseUrl: 'https://api.openai.com/v1', model: 'gpt-4o-mini', color: '#6b7280', key: '', enabled: true });
+    save(LS_MODELS, models);
+    renderSettings();
+    renderLegend();
+  });
+  settingsEl.querySelector('#save-settings').addEventListener('click', () => {
+    const proxyInput = settingsEl.querySelector('#proxy-url');
+    if (proxyInput) {
+      proxyUrl = proxyInput.value.trim();
+      save(LS_PROXY, proxyUrl);
+    }
+    save(LS_MODELS, models);
+    renderLegend();
+    toggleSettings(false);
+  });
+  settingsEl.querySelector('#restore-defaults').addEventListener('click', () => {
+    models = structuredClone(DEFAULT_MODELS);
+    save(LS_MODELS, models);
+    renderSettings();
+    renderLegend();
+  });
+}
+
+function toggleSettings(force) {
+  const open = force !== undefined ? force : !settingsEl.classList.contains('open');
+  settingsEl.classList.toggle('open', open);
+  if (open) renderSettings();
+}
+
+form.addEventListener('submit', (e) => { e.preventDefault(); send(); });
+resetButton.addEventListener('click', () => {
+  if (busy) return;
+  history = [];
+  save(LS_HISTORY, history);
+  renderAll();
+});
+document.getElementById('settings-toggle').addEventListener('click', () => toggleSettings());
+
+renderAll();
+renderLegend();
+input.focus();
+</script>
+</body>
+</html>

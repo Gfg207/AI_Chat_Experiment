@@ -40,11 +40,22 @@ Modele bez klucza API nie wywalają aplikacji — na czacie pojawia się tylko s
 - Klucze API trzymasz wyłącznie lokalnie w `.env` (plik jest w `.gitignore`).
 - Serwer nasłuchuje domyślnie tylko na `127.0.0.1`.
 
+## Wersja statyczna (GitHub Pages)
+
+W katalogu `docs/` znajduje się wersja działająca **w całości w przeglądarce** — bez serwera, wdrażana przez GitHub Pages:
+
+- klucze API wpisujesz w panelu ⚙ Ustawienia na stronie; trafiają tylko do `localStorage` Twojej przeglądarki i są wysyłane wyłącznie bezpośrednio do wybranego dostawcy;
+- z przeglądarki działają dostawcy z otwartym CORS: **OpenAI, Anthropic, Google, DeepSeek, xAI, Groq**;
+- **tryb ciągłej dyskusji** (🔁): każdy model prowadzi własną, niezależną pętlę — odpowiada od razu, gdy tylko skończy poprzednią wypowiedź, bez synchronicznych rund; użytkownik może się wtrącać w każdej chwili (modele czytają jego wiadomość przy swoim kolejnym wywołaniu), przerwa między odpowiedziami jest regulowana, a „⏹ Stop" kończy wszystkie pętle (pętla modelu zatrzymuje się też po 3 błędach z rzędu, a całość gdy wszystkie modele zawodzą);
+- **Mistral** blokuje wywołania z przeglądarki — dla niego użyj wersji serwerowej powyżej;
+- lokalny Ollama wymaga uruchomienia z `OLLAMA_ORIGINS=*`.
+
 ## Struktura
 
 ```
 server.js        serwer HTTP + SSE + adaptery dostawców
 models.json      konfiguracja modeli (nazwa, kolor, provider, model, klucz)
-public/          frontend czatu (czysty HTML/CSS/JS, bez frameworków)
+public/          frontend wersji serwerowej
+docs/            wersja statyczna do GitHub Pages (klucze w localStorage)
 .env.example     szablon kluczy API
 ```
