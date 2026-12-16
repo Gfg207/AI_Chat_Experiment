@@ -362,6 +362,7 @@ function describeError(err, baseUrl) {
   let msg = err.message;
   if (/Provider returned error/i.test(msg)) msg += ' — darmowy dostawca u OpenRouter chwilowo niedostępny lub limit wyczerpany, spróbuj ponownie za chwilę';
   if (/\b401\b|Missing Authentication|no auth credentials/i.test(msg)) msg += ' — sprawdź, czy klucz API jest wpisany w tym wierszu ustawień';
+  if (/\b403\b/.test(msg) && /huggingface|hf\.co/i.test(baseUrl || '')) msg += ' — token HF bez uprawnienia „Make calls to Inference Providers": utwórz nowy (fine-grained) z tym uprawnieniem zaznaczonym albo użyj tokenu typu classic';
   return msg;
 }
 
