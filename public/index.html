@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AI Chat Experiment</title>
+  <link rel="stylesheet" href="/style.css" />
+</head>
+<body>
+  <header>
+    <h1>AI Chat Experiment</h1>
+    <p>Grupowy czat kilku niezależnych modeli AI</p>
+    <div id="legend" class="legend"></div>
+  </header>
+
+  <main id="messages" class="messages"></main>
+
+  <form id="chat-form" class="composer">
+    <div class="composer-row">
+      <input
+        id="message-input"
+        type="text"
+        placeholder="Napisz do wszystkich modeli…"
+        autocomplete="off"
+        maxlength="4000"
+        required
+      />
+      <button id="send-button" type="submit">Wyślij</button>
+    </div>
+    <div class="composer-options">
+      <label for="rounds">
+        Rundy dyskusji między AI
+        <select id="rounds">
+          <option value="1" selected>0 — tylko odpowiedzi</option>
+          <option value="2">1 runda</option>
+          <option value="3">2 rundy</option>
+          <option value="4">3 rundy</option>
+        </select>
+      </label>
+      <span id="status" class="status"></span>
+      <button id="reset-button" type="button" class="reset">Wyczyść czat</button>
+    </div>
+  </form>
+
+  <script src="/app.js"></script>
+</body>
+</html>

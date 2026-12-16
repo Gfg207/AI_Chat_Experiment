@@ -1,0 +1,77 @@
+{
+  "port": 3000,
+  "models": [
+    {
+      "id": "mistral",
+      "name": "Mistral",
+      "provider": "openai",
+      "baseUrl": "https://api.mistral.ai/v1",
+      "model": "mistral-large-latest",
+      "apiKeyEnv": "MISTRAL_API_KEY",
+      "color": "#ff8205"
+    },
+    {
+      "id": "claude",
+      "name": "Claude",
+      "provider": "anthropic",
+      "baseUrl": "https://api.anthropic.com",
+      "model": "claude-sonnet-4-5",
+      "apiKeyEnv": "ANTHROPIC_API_KEY",
+      "color": "#c96442"
+    },
+    {
+      "id": "gemini",
+      "name": "Gemini",
+      "provider": "google",
+      "baseUrl": "https://generativelanguage.googleapis.com",
+      "model": "gemini-2.5-flash",
+      "apiKeyEnv": "GOOGLE_API_KEY",
+      "color": "#1a73e8"
+    },
+    {
+      "id": "gpt",
+      "name": "ChatGPT",
+      "provider": "openai",
+      "baseUrl": "https://api.openai.com/v1",
+      "model": "gpt-4o-mini",
+      "apiKeyEnv": "OPENAI_API_KEY",
+      "color": "#0e9f6e"
+    },
+    {
+      "id": "deepseek",
+      "name": "DeepSeek",
+      "provider": "openai",
+      "baseUrl": "https://api.deepseek.com/v1",
+      "model": "deepseek-chat",
+      "apiKeyEnv": "DEEPSEEK_API_KEY",
+      "color": "#4d6bfe"
+    },
+    {
+      "id": "grok",
+      "name": "Grok",
+      "provider": "openai",
+      "baseUrl": "https://api.x.ai/v1",
+      "model": "grok-3-latest",
+      "apiKeyEnv": "XAI_API_KEY",
+      "color": "#111827"
+    },
+    {
+      "id": "groq-llama",
+      "name": "Llama (Groq)",
+      "provider": "openai",
+      "baseUrl": "https://api.groq.com/openai/v1",
+      "model": "llama-3.3-70b-versatile",
+      "apiKeyEnv": "GROQ_API_KEY",
+      "color": "#f55036"
+    },
+    {
+      "id": "ollama",
+      "name": "Lokalny (Ollama)",
+      "provider": "openai",
+      "baseUrl": "http://localhost:11434/v1",
+      "model": "llama3.1",
+      "apiKeyEnv": "",
+      "color": "#6b7280"
+    }
+  ]
+}
