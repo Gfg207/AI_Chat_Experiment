@@ -46,7 +46,7 @@ W katalogu `docs/` znajduje się wersja działająca **w całości w przeglądar
 
 - klucze API wpisujesz w panelu ⚙ Ustawienia na stronie; trafiają tylko do `localStorage` Twojej przeglądarki i są wysyłane wyłącznie bezpośrednio do wybranego dostawcy;
 - z przeglądarki działają dostawcy z otwartym CORS: **OpenAI, Anthropic, Google, DeepSeek, xAI, Groq**;
-- **tryb ciągłej dyskusji** (🔁): modele odpowiadają sobie w pętli bez końca, użytkownik może się wtrącać w każdej chwili, przerwa między rundami jest regulowana, a „⏹ Stop" kończy po bieżącej rundzie (pętla sama się zatrzymuje, gdy wszystkie modele zwrócą błędy);
+- **tryb ciągłej dyskusji** (🔁): każdy model prowadzi własną, niezależną pętlę — odpowiada od razu, gdy tylko skończy poprzednią wypowiedź, bez synchronicznych rund; użytkownik może się wtrącać w każdej chwili (modele czytają jego wiadomość przy swoim kolejnym wywołaniu), przerwa między odpowiedziami jest regulowana, a „⏹ Stop" kończy wszystkie pętle (pętla modelu zatrzymuje się też po 3 błędach z rzędu, a całość gdy wszystkie modele zawodzą);
 - **Mistral** blokuje wywołania z przeglądarki — dla niego użyj wersji serwerowej powyżej;
 - lokalny Ollama wymaga uruchomienia z `OLLAMA_ORIGINS=*`.
 

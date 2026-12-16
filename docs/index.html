@@ -89,21 +89,13 @@ header p { margin: 2px 0 8px; color: var(--muted); font-size: 0.8rem; }
   </div>
   <div class="composer-options">
     <label><input type="checkbox" id="auto-mode" /> 🔁 Ciągła dyskusja AI</label>
-    <label>Przerwa między rundami
+    <label>Przerwa między odpowiedziami
       <select id="delay">
         <option value="0">0 s</option>
         <option value="5">5 s</option>
         <option value="15" selected>15 s</option>
         <option value="30">30 s</option>
         <option value="60">60 s</option>
-      </select>
-    </label>
-    <label>Rundy (tryb ręczny)
-      <select id="rounds">
-        <option value="0" selected>0 — tylko odpowiedzi</option>
-        <option value="1">1 runda</option>
-        <option value="2">2 rundy</option>
-        <option value="3">3 rundy</option>
       </select>
     </label>
     <span id="status" class="status"></span>
@@ -165,7 +157,6 @@ const form = document.getElementById('chat-form');
 const input = document.getElementById('message-input');
 const sendButton = document.getElementById('send-button');
 const resetButton = document.getElementById('reset-button');
-const roundsSelect = document.getElementById('rounds');
 const autoModeEl = document.getElementById('auto-mode');
 const delayEl = document.getElementById('delay');
 const stopButton = document.getElementById('stop-button');
@@ -356,25 +347,31 @@ function describeError(err) {
   return err.message;
 }
 
-async function respondRound(label) {
-  pushEntry({ author: 'system', system: true, text: label });
-  const active = models.filter((m) => m.enabled && m.key.trim());
-  if (active.length === 0) {
-    pushEntry({ author: 'system', system: true, text: 'Brak włączonych modeli z kluczem API — otwórz ⚙ Ustawienia.' });
-    return false;
+const thinking = new Set();
+
+function markThinking(m, on) {
+  if (on) thinking.add(m.id);
+  else thinking.delete(m.id);
+  if (thinking.size) {
+    const names = [...thinking].map((id) => (models.find((x) => x.id === id) || {}).name || id);
+    statusEl.textContent = `Piszą: ${names.join(', ')}`;
+  } else if (!autoRunning) {
+    statusEl.textContent = '';
   }
-  const results = await Promise.allSettled(active.map((m) => callModel(m)));
-  let failed = 0;
-  results.forEach((res, i) => {
-    const m = active[i];
-    if (res.status === 'fulfilled') {
-      pushEntry({ author: m.id, name: m.name, color: m.color, text: res.value });
-    } else {
-      failed++;
-      pushEntry({ author: m.id, name: m.name, color: m.color, error: true, text: describeError(res.reason) });
-    }
-  });
-  return failed < active.length;
+}
+
+async function callAndPush(m) {
+  markThinking(m, true);
+  try {
+    const text = await callModel(m);
+    pushEntry({ author: m.id, name: m.name, color: m.color, text });
+    return true;
+  } catch (err) {
+    pushEntry({ author: m.id, name: m.name, color: m.color, error: true, text: describeError(err) });
+    return false;
+  } finally {
+    markThinking(m, false);
+  }
 }
 
 async function send() {
@@ -387,31 +384,41 @@ async function send() {
     return;
   }
   setBusy(true);
-  const total = 1 + Number(roundsSelect.value);
-  for (let round = 0; round < total; round++) {
-    const ok = await respondRound(round === 0 ? 'Odpowiedzi modeli' : `Runda dyskusji ${round} z ${total - 1}`);
-    if (!ok) break;
+  const active = models.filter((m) => m.enabled && m.key.trim());
+  if (active.length === 0) {
+    pushEntry({ author: 'system', system: true, text: 'Brak włączonych modeli z kluczem API — otwórz ⚙ Ustawienia.' });
+    setBusy(false);
+    return;
   }
+  await Promise.allSettled(active.map((m) => callAndPush(m)));
   setBusy(false);
+}
+
+async function modelLoop(m) {
+  let consecutiveErrors = 0;
+  while (!stopRequested && consecutiveErrors < 3) {
+    const ok = await callAndPush(m);
+    consecutiveErrors = ok ? 0 : consecutiveErrors + 1;
+    if (stopRequested || consecutiveErrors >= 3) break;
+    const pause = Number(delayEl.value) > 0 ? Number(delayEl.value) * 1000 : 400;
+    for (let waited = 0; waited < pause && !stopRequested; waited += 250) {
+      await sleep(Math.min(250, pause - waited));
+    }
+  }
+  return consecutiveErrors >= 3;
 }
 
 async function autoLoop() {
   autoRunning = true;
   stopRequested = false;
   stopButton.hidden = false;
-  let round = 0;
-  while (!stopRequested) {
-    round++;
-    statusEl.textContent = `Runda ${round} — AI rozmawiają…`;
-    const ok = await respondRound(`Runda ${round}`);
-    if (!ok) {
-      pushEntry({ author: 'system', system: true, text: 'Wszystkie modele zwróciły błąd — zatrzymuję ciągłą dyskusję.' });
-      break;
-    }
-    const delay = Number(delayEl.value);
-    for (let s = delay; s > 0 && !stopRequested; s--) {
-      statusEl.textContent = `Runda ${round} zakończona — następna za ${s} s`;
-      await sleep(1000);
+  const active = models.filter((m) => m.enabled && m.key.trim());
+  if (active.length === 0) {
+    pushEntry({ author: 'system', system: true, text: 'Brak włączonych modeli z kluczem API — otwórz ⚙ Ustawienia.' });
+  } else {
+    const dead = (await Promise.all(active.map((m) => modelLoop(m)))).filter(Boolean).length;
+    if (!stopRequested && dead === active.length) {
+      pushEntry({ author: 'system', system: true, text: 'Wszystkie modele zwracają błędy — zatrzymuję ciągłą dyskusję.' });
     }
   }
   autoRunning = false;
